@@ -273,4 +273,34 @@ Numbered in order of first use. Notes say what each source does and doesn't supp
    Note: suspicion began on social media; Boréal cited document metadata and an external
    manuscript analysis, won't reprint. The author denies it; the publisher says it "will likely
    never have a definitive answer."
-
+3. Ajayi, E., & Mitra, P. (2026). HumorGen: Cognitive synergy for humor generation in large language models via
+   persona-based distillation. arXiv:2604.09629. https://arxiv.org/abs/2604.09629
+   Note: the six comedic personas used as the director's modes, and the judge win rates behind the simulated room's
+   `base` taste.
+4. Wang, H., et al. (2025). Innovative thinking, infinite humor: Humor research of large language models through
+   structured thought leaps. ICLR 2025. arXiv:2410.10370. https://arxiv.org/abs/2410.10370
+   Note: thought-leap reasoning and a frozen pairwise judge for online DPO; it does not classify personas.
+5. Christiano, P., Leike, J., Brown, T., Martic, M., Legg, S., & Amodei, D. (2017). Deep reinforcement learning from
+   human preferences. NeurIPS 2017. arXiv:1706.03741. https://arxiv.org/abs/1706.03741
+   Note: learning a reward from pairwise human preferences, the basis for the preference-pair design.
+6. Li, L., Chu, W., Langford, J., & Schapire, R. E. (2010). A contextual-bandit approach to personalized news article
+   recommendation. WWW 2010. arXiv:1003.0146. https://arxiv.org/abs/1003.0146
+   Note: LinUCB, the director's algorithm.
+7. Russo, D., Van Roy, B., Kazerouni, A., Osband, I., & Wen, Z. (2018). A tutorial on Thompson sampling. Foundations
+   and Trends in Machine Learning. arXiv:1707.02038. https://arxiv.org/abs/1707.02038
+   Note: Thompson sampling (LinTS), compared against LinUCB in simulation.
+8. Rafailov, R., Sharma, A., Mitchell, E., Ermon, S., Manning, C. D., & Finn, C. (2023). Direct preference
+   optimization: Your language model is secretly a reward model. NeurIPS 2023. arXiv:2305.18290.
+   https://arxiv.org/abs/2305.18290
+   Note: DPO, used to train writers B and C.
+9. Weller, O., & Seppi, K. (2020). The rJokes dataset: A large scale humor collection. LREC 2020, 6136–6141.
+   https://aclanthology.org/2020.lrec-1.753 (data: https://github.com/orionw/rJokesData)
+   Note: used for mode statistics only, never as joke text.
+10. Goel, et al. (2024). Automating humor: Joke generation using template extraction and infilling. ICON 2024.
+    https://aclanthology.org/2024.icon-1.51/
+11. Qwen Team (2025). Qwen3-4B-Instruct-2507 [model]. https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+    Note: the base model of all three writers.
+12. hexgrad (2025). Kokoro-82M [text-to-speech model]. https://huggingface.co/hexgrad/Kokoro-82M
+    Note: the robot's voice, run locally on the CPU.
+13. Scraps from the Loft. Stand-up comedy transcripts. https://scrapsfromtheloft.com
+    Note: used locally with the site's permission to study structure; not redistributed.

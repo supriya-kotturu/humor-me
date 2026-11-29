@@ -12,7 +12,7 @@ from app.cache import build_pool
 from app.material import used_topics
 from app.director import load_director
 from app import llm, tonight, writers
-from app.generate import FILTER_RETRIES, FILTER_TIMING, llm_stack, warm_up
+from app.generate import FILTER_RETRIES, FILTER_TIMING, STEM_PROMPT, llm_stack, warm_up
 from app.live import AnnouncedSim, BankOnlySafety, ButtonSource, WebSocketPlayer, git_sha, load_sessions
 from app.log import SESSIONS, SessionLog, read_session
 from app.pauses import Pauses
@@ -46,11 +46,11 @@ def get_tts():
     return tts_engine
 
 
-def make_stack(room: str, writer: str | None = None, prompt: str | None = None):
+def make_stack(room: str, writer: str | None = None, prompt: str | None = None, stem_mode: str | None = None):
     """(generator, safety, fallback, bridge lines). `JOKE_SOURCE=llm` brings the real model and filter; otherwise the
     bank alone, which needs no key or quota (and is what the tests run)."""
     if llm.setting("JOKE_SOURCE", "bank") == "llm":
-        return llm_stack(room, writer, prompt)
+        return llm_stack(room, writer, prompt, stem_mode)
     return BankGenerator(), BankOnlySafety(), None, None
 
 
@@ -235,16 +235,19 @@ async def _show(ws: WebSocket, msg: dict, played: asyncio.Queue, live: types.Sim
         # Before the microphone and the log: a writer that cannot load stops the show here, not after show_start
         # with every bit on the bank.
         writer = prompt = pick_rule = None
+        stack_options: dict = {}
         if writers.enabled():
             writer = writers.resolve(msg.get("writer"))  # ValueError: the show fails here with the reason
             prompt = writers.resolve_prompt(msg.get("prompt"))
             pick_rule = writers.resolve_pick(msg.get("distinct"))
+            if prompt == STEM_PROMPT:  # D-130: only gen-v7 has a stem to enforce
+                stack_options["stem_mode"] = writers.resolve_stem_mode(msg.get("stem_mode"))
             await asyncio.to_thread(writers.unload_others, writer)
         else:
-            for field in ("writer", "prompt", "distinct"):
+            for field in ("writer", "prompt", "distinct", "stem_mode"):
                 if msg.get(field) is not None:
                     log.info("ignored %s %s: the joke writer is not a local model", field, msg[field])
-        generator, safety, fallback, bridge_lines = make_stack(msg["room"], writer, prompt)
+        generator, safety, fallback, bridge_lines = make_stack(msg["room"], writer, prompt, **stack_options)
         if material := getattr(generator, "material", None):
             material.set_history(used_topics(sessions))  # D-117: a topic no earlier show used
         if tonight.enabled() and msg.get("tonight") and (set_tonight := getattr(generator, "set_tonight", None)):

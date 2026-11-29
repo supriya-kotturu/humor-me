@@ -7,6 +7,7 @@ const API = "http://localhost:8000";
 
 type Writer = { model: string; label: string; installed: boolean };
 type Prompt = { id: string; label: string };
+const STEM_PROMPT = "gen-v7";
 type Listing = {
   enabled: boolean;
   default: string | null;
@@ -14,17 +15,20 @@ type Listing = {
   prompts?: Prompt[];
   default_prompt?: string;
   distinct_default?: boolean;
+  stem_modes?: Prompt[];
+  default_stem_mode?: string;
 };
-export type WriterChoice = { writer?: string; prompt?: string; distinct?: boolean };
+export type WriterChoice = { writer?: string; prompt?: string; distinct?: boolean; stem_mode?: string };
 
 // Which local model writes tonight's jokes (D-127), which writer version it runs and whether the show picks the most
-// different thread (D-129). Renders nothing when the backend has no local writer or cannot be reached: the show then
+// different thread (D-129); gen-v7 also shows how its opening stem is enforced (D-130). Renders nothing when the backend has no local writer or cannot be reached: the show then
 // starts with the server's own defaults.
 export default function WriterPicker({ onChange }: { onChange: (choice: WriterChoice) => void }) {
   const [data, setData] = useState<Listing | null>(null);
   const [value, setValue] = useState("");
   const [prompt, setPrompt] = useState("");
   const [distinct, setDistinct] = useState(false);
+  const [stemMode, setStemMode] = useState("");
 
   // The parent passes a new function on every render; calling it through a ref keeps the effects below from looping.
   const report = useRef(onChange);
@@ -45,15 +49,26 @@ export default function WriterPicker({ onChange }: { onChange: (choice: WriterCh
         setValue(first?.model ?? "");
         setPrompt(p ?? "");
         setDistinct(x);
-        report.current({ writer: first?.model, prompt: p, distinct: d.prompts ? x : undefined });
+        setStemMode(d.default_stem_mode ?? "");
+        report.current({
+          writer: first?.model,
+          prompt: p,
+          distinct: d.prompts ? x : undefined,
+          stem_mode: p === STEM_PROMPT ? d.default_stem_mode : undefined,
+        });
       })
       .catch(() => setData(null));
   }, []);
 
   if (!data) return null;
-  const send = (next: { writer?: string; prompt?: string; distinct?: boolean }) => {
-    const c = { writer: value, prompt, distinct, ...next };
-    report.current({ writer: c.writer || undefined, prompt: c.prompt || undefined, distinct: data.prompts ? c.distinct : undefined });
+  const send = (next: { writer?: string; prompt?: string; distinct?: boolean; stem_mode?: string }) => {
+    const c = { writer: value, prompt, distinct, stem_mode: stemMode, ...next };
+    report.current({
+      writer: c.writer || undefined,
+      prompt: c.prompt || undefined,
+      distinct: data.prompts ? c.distinct : undefined,
+      stem_mode: c.prompt === STEM_PROMPT ? c.stem_mode || undefined : undefined,
+    });
   };
   const pick = (model: string) => {
     setValue(model);
@@ -91,6 +106,24 @@ export default function WriterPicker({ onChange }: { onChange: (choice: WriterCh
               ))}
             </select>
           </label>
+          {prompt === STEM_PROMPT && data.stem_modes && (
+            <label className={styles.field}>
+              <span>Opening stem</span>
+              <select
+                value={stemMode}
+                onChange={(e) => {
+                  setStemMode(e.target.value);
+                  send({ stem_mode: e.target.value });
+                }}
+              >
+                {data.stem_modes.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className={styles.consent}>
             <input
               type="checkbox"

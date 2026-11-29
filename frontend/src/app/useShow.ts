@@ -25,6 +25,8 @@ export type ShowSetup = {
   // The writer version and the distinct pick (D-129); left out when the backend offers no choice.
   prompt?: string;
   distinct?: boolean;
+  // How gen-v7 enforces its opening stem (D-130); only sent with gen-v7.
+  stem_mode?: string;
   // What the operator approved on the pre-show panel (D-119); left out when nothing was approved.
   tonight?: { facts: string[]; market: string | null; gists: string[] };
 };
@@ -135,6 +137,7 @@ export function useShow() {
             ...(setup.writer ? { writer: setup.writer } : {}),
             ...(setup.prompt ? { prompt: setup.prompt } : {}),
             ...(setup.distinct !== undefined ? { distinct: setup.distinct } : {}),
+            ...(setup.stem_mode ? { stem_mode: setup.stem_mode } : {}),
             ...(setup.tonight ? { tonight: setup.tonight } : {}),
           }),
         );

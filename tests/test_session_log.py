@@ -24,6 +24,7 @@ VALID = {
     "prediction": dict(bit=1, predicted="cynic", decided="observer", hit=False, started_at=12.0),
     "material": dict(bit=1, topic="airport security lines", **{"from": "everyday"}, facts=["a fact", "another"], sheet_id="character-v1",
                      list_id="topics-v1", seed=7, recycled=False),
+    "opening": dict(bit=1, opening_stem="Nobody tells you", opening_prob=0.1, opening_set="stems-v1"),
     "tonight": dict(facts=["it's snowing"], market="The S&P 500 closed up 0.4% at its last close.", gists=["a tech CEO announces a new chip"],
                     report={"fetched": 10, "approved": 1}),
     "tonight_use": dict(bit=2, gist="a tech CEO announces a new chip"),

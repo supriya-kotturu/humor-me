@@ -560,7 +560,8 @@ async def run_show(director, room: str, context: dict, *, generator: Generator, 
               policy={"name": "linucb", "epsilon": director.eps, "alpha": inner.alpha, "prior": "uniform",
                       "seed": explore_seed},
               generator_id=generator.generator_id, selector_id=selector.selector_id, git_sha=git_sha,
-              pick_rule=pick_rule, operator=operator, audio=audio or {"consent": False, "path": None})
+              pick_rule=pick_rule, operator=operator, audio=audio or {"consent": False, "path": None},
+              **getattr(generator, "opening_start", dict)())  # D-130: the stem draw's seed and mode, only for a show that forces stems
     if (summary := getattr(generator, "tonight_summary", None)) and (tonight := summary()):
         log.write("tonight", **tonight)  # D-119: what the operator approved, and where it came from
     if bridge_lines or cache_report:  # invariant 6: what the show could play, what the rule dropped, the filler order
@@ -643,6 +644,8 @@ async def run_show(director, room: str, context: dict, *, generator: Generator, 
                     told(adopt[0], adopt[2][0])
             if (material_of := getattr(generator, "material_row", None)) and (row := material_of(bit)):
                 log.write("material", bit=bit, **row)  # D-117: only a bit that played, after any adopt told its thread
+            if (opening_of := getattr(generator, "opening_row", None)) and (row := opening_of(bit)):
+                log.write("opening", bit=bit, **row)  # D-130: only a bit that played, after any adopt told its thread
             if (use := getattr(generator, "tonight_use", None)) and (row := use(bit)):
                 log.write("tonight_use", bit=bit, **row)  # D-119: only a bit that played, after any adopt told its thread
             if plans and plans[0].ready_from is not None:

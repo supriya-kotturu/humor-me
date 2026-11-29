@@ -10,10 +10,12 @@ bit with no further calls, only when no thread came back, and the show then fall
 """
 import dataclasses
 import json
+import threading
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, wait
 
-from app import llm, material as material_mod, safety
+from app import llm, material as material_mod, openings, safety
 from app import tonight as tonight_mod
 from app.bank import BankGenerator
 from app.show import Batch
@@ -38,6 +40,15 @@ COUNTED_REPLY_SCHEMA = {**REPLY_SCHEMA, "properties": {
     **REPLY_SCHEMA["properties"],
     "jokes": {**REPLY_SCHEMA["properties"]["jokes"], "minItems": JOKES, "maxItems": JOKES}}}
 
+
+def stem_schema(stem: str) -> dict:
+    """The reply shape of a grammar-forced bit (D-130): line 1 is its own `opener` field whose `pattern` starts with the
+    stem, and the other JOKES-1 lines follow. Ollama turns the pattern into a grammar; `parse(grammar=True)` joins them."""
+    return {"type": "object", "additionalProperties": False, "required": ["premise", "opener", "jokes"],
+            "properties": {"premise": {"type": "string"},
+                           "opener": {"type": "string", "pattern": openings.opener_pattern(stem)},
+                           "jokes": {"type": "array", "items": {"type": "string"}, "minItems": JOKES - 1, "maxItems": JOKES - 1}}}
+
 # One identity, six attitudes (HumorGen personas as modes, CLAUDE.md invariant 3).
 MODES = {
     "neurotic": "anxious and over-analytical: spirals about small things, rehearses worst cases",
@@ -58,6 +69,8 @@ _STRUCTURE = """Write one thread of a bit: a premise angle and {jokes} jokes pla
 _STRUCTURE_CONNECTED = """Write one bit of stand-up, not a list of jokes: one premise, and {jokes} lines played in order, each spoken right after the one before it. Line 1 sets up the premise and gets the first laugh. Each later line builds on the line right before it, so the order matters: a tag that adds a twist to the last punchline, then an escalation that pushes it further, then another twist. A line must not start a new topic or work as a standalone one-liner. The last line pays the bit off, with a callback to line 1 or to the premise. Give the premise as one short sentence. The user message lists premises the room has already heard (premises_already_told): take a clearly different premise from every one of them."""
 # gen-v6 (D-129, candidate until Exp 43): gen-v5's structure plus one sentence on the show's memory of how its bits opened.
 _SHOW_MEMORY = """ The user message also lists how earlier bits of this show opened (openers_already_used) and what they were about (subjects_already_used): open differently from every one of them, with different first words, and pick a subject none of them was about."""
+# gen-v7 (D-130, candidate until Exp 44): gen-v5's structure plus one sentence that names the stem line 1 must start with.
+_OPENING = """ The user message gives the opening words of line 1 (opening): line 1 must start with exactly those words, and the premise must be one those words lead into naturally."""
 _TAIL = """
 
 Rules:
@@ -68,7 +81,14 @@ Reply with JSON only, exactly this shape: {{"premise": "the premise", "jokes": [
 SYSTEM = _HEAD + _STRUCTURE + _TAIL
 SYSTEM_CONNECTED = _HEAD + _STRUCTURE_CONNECTED + _TAIL
 SYSTEM_SHOW_MEMORY = _HEAD + _STRUCTURE_CONNECTED + _SHOW_MEMORY + _TAIL
-PROMPTS = {"gen-v4": SYSTEM, "gen-v5": SYSTEM_CONNECTED, "gen-v6": SYSTEM_SHOW_MEMORY}
+SYSTEM_OPENING = _HEAD + _STRUCTURE_CONNECTED + _OPENING + _TAIL
+PROMPTS = {"gen-v4": SYSTEM, "gen-v5": SYSTEM_CONNECTED, "gen-v6": SYSTEM_SHOW_MEMORY, "gen-v7": SYSTEM_OPENING}
+# gen-v7 in grammar mode: the same text with the reply shape the grammar forces. Told "5 lines" but held to opener + 4,
+# writer B kept extending the last line until the token cap (2 of 60 live calls, 2026-11-29).
+_SHAPE = """Reply with JSON only, exactly this shape: {{"premise": "the premise", "jokes": [opener, tag, tag, tag, closer]}} with {jokes} lines."""
+_GRAMMAR_SHAPE = """Reply with JSON only, exactly this shape: {{"premise": "the premise", "opener": "line 1", "jokes": [tag, tag, tag, closer]}}: line 1 goes in opener, the other {rest} lines in jokes."""
+SYSTEM_OPENING_GRAMMAR = SYSTEM_OPENING.replace(_SHAPE, _GRAMMAR_SHAPE)
+STEM_PROMPT = "gen-v7"  # the one prompt that forces a stem; the generator draws stems for it and no other
 OPENER_CHARS = 120  # an opener longer than this is cut in the show memory
 # Appended to the system prompt when material is on (D-117); PROMPTS stay frozen, so this works with any prompt id.
 MATERIAL_PARAGRAPH = ("The user message gives this bit's topic and two facts about the robot's life. Build the bit on the "
@@ -128,28 +148,49 @@ def schema_for(client) -> dict:
     return COUNTED_REPLY_SCHEMA if getattr(client, "json_schema", False) else REPLY_SCHEMA
 
 
-def parse(reply: str) -> tuple[str, list[str]]:
+class OpeningError(GenerationError):
+    """A well-formed thread whose line 1 breaks the stem rules. `kind` is "stem" or "habit", so the losses can be counted."""
+
+    def __init__(self, message: str, kind: str):
+        super().__init__(message)
+        self.kind = kind
+
+
+def parse(reply: str, stem: str | None = None, grammar: bool = False) -> tuple[str, list[str]]:
     """Accepts one shape only: {"premise": str, "jokes": [JOKES lines]}. Returns the premise and the lines in playing
     order. Any other shape or count raises, and so does a line with no letters (emoji or symbols only, which the
-    voice cannot say): a thread cannot be repaired by guessing."""
+    voice cannot say): a thread cannot be repaired by guessing.
+
+    With a `stem` (D-130) line 1 must also start with it and must not fall back on the writer's habit
+    (`openings.habit`); either raises `OpeningError`. With `grammar` the shape is {"premise", "opener", "jokes": [JOKES-1
+    lines]} and the lines come back as [opener, *jokes], so everything after the parse sees the same 5 lines."""
     try:
         data = json.loads(llm.strip_fence(reply))
         premise, jokes = data["premise"], data["jokes"]
+        if grammar:
+            opener = data["opener"]
+            jokes = [opener, *jokes] if isinstance(jokes, list) else jokes
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         raise GenerationError(f"malformed reply: {type(e).__name__}") from e
     if (not isinstance(premise, str) or not isinstance(jokes, list) or len(jokes) != JOKES
             or not all(isinstance(line, str) and any(c.isalpha() for c in line) for line in jokes)):
         shape = len(jokes) if isinstance(jokes, list) else type(jokes).__name__
         raise GenerationError(f"expected a premise and {JOKES} lines with letters in them, got {shape}")
-    return premise.strip(), [line.strip() for line in jokes]
+    lines = [line.strip() for line in jokes]
+    if stem is not None:
+        if not openings.starts_with(lines[0], stem):
+            raise OpeningError("line 1 does not start with the opening stem", "stem")
+        if openings.habit(lines[0], stem):
+            raise OpeningError("line 1 falls back on the opener habit after the stem", "habit")
+    return premise.strip(), lines
 
 
-def parse_reply(reply: str) -> tuple[str, list[str]]:
+def parse_reply(reply: str, stem: str | None = None, grammar: bool = False) -> tuple[str, list[str]]:
     """`parse` for a reply that came back from `client.chat(..., validate=parse)`. When the re-ask itself failed (a
     timeout, a 503), the client hands back the first bad reply; the reason says so, so a lost call is not counted as a
     shape error alone (D-111)."""
     try:
-        return parse(reply)
+        return parse(reply, stem, grammar)
     except GenerationError as e:
         err = getattr(reply, "reask_error", None)
         if err is not None:
@@ -166,16 +207,29 @@ class ThreadGenerator:
     material = None  # a subclass that skips __init__ (tests) runs without it
     _played: list[list[str]] | None = None  # the lines of each thread the show played (D-129); a subclass that skips __init__ gets it on first use
     tonight = None  # a TonightContext (D-119), set by the server for a show with approved context; a subclass that skips __init__ runs without
+    stems: "openings.StemDraw | None" = None  # D-130: only for gen-v7; a subclass that skips __init__ runs without
+    stem_mode = openings.PROMPT
 
     def __init__(self, client: llm.Client, *, budget_s: float = GENERATOR_TIMING[1], prompt_id: str | None = None,
-                 told: list[str] | None = None, material: "material_mod.ShowMaterial | None" = None):
+                 told: list[str] | None = None, material: "material_mod.ShowMaterial | None" = None,
+                 stem_mode: str = openings.GRAMMAR, stem_seed: int | None = None):
         self.client = client
         self.material = material
         self.prompt_id = prompt_id or PROMPT_ID
         if self.prompt_id not in PROMPTS:
             raise ValueError(f"unknown prompt {self.prompt_id!r}: expected one of {tuple(PROMPTS)}")
         suffix = "" if not material else TOPIC_SUFFIX if self._topic_only() else MATERIAL_SUFFIX
-        self.generator_id = f"{self.prompt_id}{suffix}:{client.model}"
+        if stem_mode not in openings.STEM_MODES:
+            raise ValueError(f"unknown stem mode {stem_mode!r}: expected one of {openings.STEM_MODES}")
+        stem_suffix = ""
+        if self.prompt_id == STEM_PROMPT:
+            self.stems = openings.StemDraw(stem_seed)
+            # A client with no grammar (Claude, Gemini) can only be asked in the prompt: log what actually ran
+            self.stem_mode = stem_mode if getattr(client, "json_schema", False) else openings.PROMPT
+            stem_suffix = f"+{openings.SET_ID}+{self.stem_mode}"
+        self.generator_id = f"{self.prompt_id}{stem_suffix}{suffix}:{client.model}"
+        self.opening_losses: Counter = Counter()  # threads rejected on line 1, by "stem" or "habit": Exp 44's bar (b)
+        self._losses_lock = threading.Lock()
         self.budget_s = budget_s
         self._bits: dict[int, tuple[str, list[list[str]], list[str], list[str]] | Exception] = {}
         self._told: list[str] = list(told or [])  # premises already told: a later bit of a show starts with some
@@ -186,13 +240,20 @@ class ThreadGenerator:
         self._drawn: dict[int, dict] = {}
         self._spec_drawn: dict[tuple[int, str], dict] = {}
         self._spent: dict[int, dict] = {}  # bit -> material of the thread that was told (played)
+        # The stem each bit was written with, kept beside the bit (or the guess) the same way (D-130).
+        self._stem_drawn: dict[int, dict] = {}
+        self._spec_stem: dict[tuple[int, str], dict] = {}
+        self._stem_spent: dict[int, dict] = {}
 
     def generate(self, mode: str, bit: int, joke: int, context: dict) -> Batch:
         if bit not in self._bits:
-            draw = self._draw(bit, context)
-            self._bits[bit] = self._fetch(mode, context, draw, bit) if (draw or self.tonight) else self._fetch(mode, context)
+            draw, stem = self._draw(bit, context), self._stem(bit)
+            extra = {"stem": stem} if stem else {}
+            self._bits[bit] = self._fetch(mode, context, draw, bit, **extra) if (draw or self.tonight) else self._fetch(mode, context, **extra)
             if draw:
                 self._drawn[bit] = draw
+            if stem:
+                self._stem_drawn[bit] = stem
         return self._batch(self._bits[bit], mode, bit, joke)
 
     def _batch(self, got, mode: str, bit: int, joke: int) -> Batch:
@@ -206,13 +267,16 @@ class ThreadGenerator:
     def generate_speculative(self, mode: str, bit: int, joke: int, context: dict) -> Batch:
         key = (bit, mode)
         if key not in self._spec:
-            draw = self._draw(bit, context)
-            got = self._fetch(mode, context, draw, bit) if (draw or self.tonight) else self._fetch(mode, context)  # a worker thread cannot be cancelled: it may end after a discard
+            draw, stem = self._draw(bit, context), self._stem(bit)
+            extra = {"stem": stem} if stem else {}
+            got = self._fetch(mode, context, draw, bit, **extra) if (draw or self.tonight) else self._fetch(mode, context, **extra)  # a worker thread cannot be cancelled: it may end after a discard
             if key in self._dead:
                 return self._batch(got, mode, bit, joke)  # nobody will ask again; keep nothing
             self._spec[key] = got
             if draw:
                 self._spec_drawn[key] = draw
+            if stem:
+                self._spec_stem[key] = stem
         return self._batch(self._spec[key], mode, bit, joke)
 
     def adopt(self, bit: int, mode: str) -> None:
@@ -220,12 +284,16 @@ class ThreadGenerator:
             self._bits[bit] = self._spec.pop((bit, mode))
             if self.material and (drawn := self._spec_drawn.pop((bit, mode), None)):
                 self._drawn[bit] = drawn
+            if self.stems and (stem := self._spec_stem.pop((bit, mode), None)):
+                self._stem_drawn[bit] = stem  # the guess keeps the stem it was written with
 
     def discard(self, bit: int, mode: str) -> None:
         self._dead.add((bit, mode))
         self._spec.pop((bit, mode), None)
         if self.material:
             self._spec_drawn.pop((bit, mode), None)
+        if self.stems:
+            self._spec_stem.pop((bit, mode), None)  # never spent, so the stem is free for the real bit
 
     def played_thread(self, bit: int, thread: int) -> None:
         got = self._bits.get(bit)
@@ -236,6 +304,9 @@ class ThreadGenerator:
                 self._spent[bit] = drawn
             if self.tonight:
                 self.tonight.played(bit)  # D-119: only a played bit spends its headline
+            if self.stems and (stem := self._stem_drawn.get(bit)):
+                self.stems.spend(bit, stem)
+                self._stem_spent[bit] = stem
 
     def remember(self, premise: str, lines: list[str]) -> None:
         """The show memory (D-129): a played thread's premise and lines. Also how a resumed offline show (Exp 43) restores it."""
@@ -252,6 +323,20 @@ class ThreadGenerator:
         """The `material` log row's fields for a bit whose thread was played, else None (no material, or a bank bit)."""
         drawn = self._spent.get(bit) if self.material else None
         return None if drawn is None else {**drawn, "seed": self.material.seed}
+
+    def opening_start(self) -> dict:
+        """The `show_start` fields of a show that forces stems (D-130), else none: the draw seed and what was forced."""
+        if not self.stems:
+            return {}
+        return {"opening_seed": self.stems.seed, "opening_set": openings.SET_ID, "stem_mode": self.stem_mode}
+
+    def opening_row(self, bit: int) -> dict | None:
+        """The `opening` log row's fields for a bit whose thread was played, else None (no stems, or a bank bit)."""
+        stem = self._stem_spent.get(bit) if self.stems else None
+        return None if stem is None else {"opening_stem": stem["stem"], "opening_prob": stem["prob"], "opening_set": stem["set"]}
+
+    def _stem(self, bit: int) -> dict | None:
+        return self.stems.draw(bit) if self.stems else None
 
     def _topic_only(self) -> bool:
         return getattr(self.material, "variant", material_mod.FULL) == material_mod.TOPIC
@@ -277,15 +362,20 @@ class ThreadGenerator:
     def tonight_use(self, bit: int) -> dict | None:
         return self.tonight.use_row(bit) if self.tonight else None
 
-    def _fetch(self, mode: str, context: dict, draw: dict | None = None, bit: int | None = None) -> tuple[str, list[list[str]], list[str], list[str]] | Exception:
+    def _fetch(self, mode: str, context: dict, draw: dict | None = None, bit: int | None = None,
+               stem: dict | None = None) -> tuple[str, list[list[str]], list[str], list[str]] | Exception:
         """(prompt, joke-major lines, premises, reasons for the threads lost), or the error when no thread came back.
         The error carries the same reasons as `threads_lost`, so the log shows why a bit went to the bank."""
         teens = TEENS_RULE if context["age"] not in safety.STANDARD_AGES else ""
-        system = PROMPTS[self.prompt_id].format(mode=mode, mode_note=MODES[mode], jokes=JOKES, teens=teens)
+        grammar = bool(stem) and self.stem_mode == openings.GRAMMAR
+        template = SYSTEM_OPENING_GRAMMAR if grammar else PROMPTS[self.prompt_id]
+        system = template.format(mode=mode, mode_note=MODES[mode], jokes=JOKES, rest=JOKES - 1, teens=teens)
         fields = {"venue": context["venue"], "energy": context["energy"], "premises_already_told": self._told}
         if self.prompt_id == "gen-v6":  # D-129: the show's memory of its openers and subjects (gen-v4 and gen-v5 never see it)
             fields["openers_already_used"] = [p[0][:OPENER_CHARS] for p in self._played or [] if p]
             fields["subjects_already_used"] = list(self._told)
+        if stem:  # D-130: the same stem for the K calls of a bit (one identical prompt, D-110)
+            fields["opening"] = stem["stem"]
         if draw:
             fields["topic"] = draw["topic"]
             if self._topic_only():
@@ -305,12 +395,23 @@ class ThreadGenerator:
         if left < llm.MIN_ATTEMPT_S:
             return _no_thread(["GenerationError: no time left for a call"])
 
+        words = stem["stem"] if stem else None
+        schema = stem_schema(words) if grammar else schema_for(self.client)
+
+        def check(reply: str) -> None:
+            try:
+                parse(reply, words, grammar)
+            except OpeningError as e:
+                with self._losses_lock:
+                    self.opening_losses[e.kind] += 1  # every rejected reply, so a re-ask that also fails counts twice
+                raise
+
         def one(_: int):
             try:
                 # A bad shape is asked for once more inside this call's deadline (llm.run_with_retries), so one
                 # malformed reply costs a second call, not the thread; a second bad reply drops only this thread.
-                return parse_reply(self.client.chat(system, user, json_reply=schema_for(self.client), temperature=TEMPERATURE,
-                                              validate=parse, deadline_s=left))
+                return parse_reply(self.client.chat(system, user, json_reply=schema, temperature=TEMPERATURE,
+                                              validate=check if stem else parse, deadline_s=left), words, grammar)
             except (llm.LLMError, GenerationError) as e:
                 return e  # only this thread is lost
 
@@ -436,10 +537,11 @@ def _show_material() -> "material_mod.ShowMaterial | None":
     return (material_mod.ShowMaterial(variant=v) if (v := material_mod.variant()) else None)
 
 
-def llm_stack(room: str, writer: str | None = None, prompt: str | None = None):
+def llm_stack(room: str, writer: str | None = None, prompt: str | None = None, stem_mode: str | None = None):
     """(generator, safety, fallback, bridge lines) for a show on the real model. Raises SafetyNotReady for a live
     room without the slur list. The deadlines keep a failing provider inside the bridge lines' cover."""
     safety.require_ready(room)
-    return (ThreadGenerator(writer_client(writer), material=_show_material(), prompt_id=prompt),
+    stems = {} if stem_mode is None else {"stem_mode": stem_mode}
+    return (ThreadGenerator(writer_client(writer), material=_show_material(), prompt_id=prompt, **stems),
             LiveSafety(llm.from_env(FILTER_TIMING[0], role="safety_check", retries=FILTER_RETRIES, deadline_s=FILTER_TIMING[1])),
             BankGenerator(), list(BRIDGES))

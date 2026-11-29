@@ -245,7 +245,7 @@ def test_the_bank_ignores_a_writer(server, env, monkeypatch):
 
 def test_every_offered_prompt_exists_and_v5_leads():
     assert set(writers.PROMPT_IDS) <= set(generate.PROMPTS)
-    assert writers.PROMPT_IDS == ("gen-v5", "gen-v6", "gen-v4")
+    assert writers.PROMPT_IDS == ("gen-v5", "gen-v6", "gen-v7", "gen-v4")
 
 
 @pytest.mark.parametrize("named, want", [(None, "gen-v5"), ("gen-v6", "gen-v6"), ("gen-v3", "gen-v5")])
@@ -267,7 +267,7 @@ def test_resolve_prompt_and_pick(env):
 
 def test_listing_offers_the_versions_and_the_pick_default(local):
     got = writers.listing(lambda url: {"models": []})
-    assert [p["id"] for p in got["prompts"]] == ["gen-v5", "gen-v6", "gen-v4"] and got["default_prompt"] == "gen-v5"
+    assert [p["id"] for p in got["prompts"]] == ["gen-v5", "gen-v6", "gen-v7", "gen-v4"] and got["default_prompt"] == "gen-v5"
     assert got["distinct_default"] is False
     local.setenv("DISTINCT_PICK", "1")
     assert writers.listing(lambda url: {"models": []})["distinct_default"] is True
@@ -349,3 +349,62 @@ def test_the_bank_ignores_the_prompt_and_distinct(server, env, monkeypatch):
 def test_the_writers_endpoint_serves_the_listing(local, monkeypatch):
     monkeypatch.setattr(writers, "listing", lambda: {"enabled": True, "default": B, "writers": []})
     assert TestClient(main.app).get("/writers").json() == {"enabled": True, "default": B, "writers": []}
+
+
+# --- gen-v7's stem mode (D-130) ---
+
+def test_resolve_stem_mode_defaults_to_the_grammar_and_refuses_the_rest():
+    assert writers.resolve_stem_mode(None) == writers.resolve_stem_mode("") == "grammar"
+    assert writers.resolve_stem_mode("prompt") == "prompt"
+    with pytest.raises(ValueError, match="unknown stem mode"):
+        writers.resolve_stem_mode("both")
+
+
+def test_listing_offers_the_stem_modes(local):
+    got = writers.listing(lambda url: {"models": []})
+    assert [m["id"] for m in got["stem_modes"]] == ["grammar", "prompt"] and got["default_stem_mode"] == "grammar"
+
+
+def test_start_returns_a_validated_stem_mode():
+    assert parsed(stem_mode="prompt")["stem_mode"] == "prompt" and "stem_mode" not in parsed()
+    for bad in ("", 3, "x" * 17):
+        with pytest.raises(ProtocolError, match="stem_mode"):
+            parsed(stem_mode=bad)
+
+
+def stem_spy(monkeypatch):
+    from app.bank import BankGenerator
+    from app.live import BankOnlySafety
+    calls = []
+
+    def stack(room, writer=None, prompt=None, **options):
+        calls.append((prompt, options))
+        return BankGenerator(), BankOnlySafety(), None, ["a filler"]
+
+    monkeypatch.setattr(main, "make_stack", stack)
+    monkeypatch.setattr(main, "warm_up", lambda g: None)
+    monkeypatch.setattr(writers, "unload_others", lambda keep: [])
+    return calls
+
+
+def test_gen_v7_gets_a_stem_mode_defaulting_to_the_grammar_and_other_versions_get_none(server, local, monkeypatch):
+    calls = stem_spy(monkeypatch)
+    run_start(prompt="gen-v7")
+    run_start(prompt="gen-v7", stem_mode="prompt")
+    run_start(prompt="gen-v6", stem_mode="prompt")
+    run_start()
+    assert calls == [("gen-v7", {"stem_mode": "grammar"}), ("gen-v7", {"stem_mode": "prompt"}), ("gen-v6", {}), ("gen-v5", {})]
+
+
+def test_an_unknown_stem_mode_fails_before_the_show_starts(server, local, monkeypatch):
+    stem_spy(monkeypatch)
+    msgs = run_start(prompt="gen-v7", stem_mode="both")
+    assert any(m["type"] == "error" and "unknown stem mode" in m["message"] for m in msgs)
+    assert msgs[-1]["status"] == "aborted" and list(server.glob("*.jsonl")) == []
+
+
+def test_llm_stack_builds_gen_v7_with_the_chosen_stem_mode(local):
+    stack_env(local)
+    gen = generate.llm_stack("sim", None, "gen-v7", "prompt")[0]
+    assert gen.generator_id.startswith("gen-v7+stems-v1+prompt:") and gen.stems is not None
+    assert generate.llm_stack("sim", None, "gen-v7")[0].generator_id.startswith("gen-v7+stems-v1+grammar:")

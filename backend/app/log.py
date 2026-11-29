@@ -26,6 +26,8 @@ EVENTS = {
     "material": ("bit", "topic", "from", "facts", "sheet_id", "list_id", "seed", "recycled"),
     # Tonight's approved context (D-119): written once right after show_start, then one `tonight_use` row for each played
     # bit that took a headline as its topic.
+    # The stem a played bit's line 1 was forced to start with (D-130), and the probability it was drawn with.
+    "opening": ("bit", "opening_stem", "opening_prob", "opening_set"),
     "tonight": ("facts", "market", "gists", "report"),
     "tonight_use": ("bit", "gist"),
     "bridge": ("bit", "text", "tts_seconds", "audio_start_at", "audio_end_at"),
@@ -46,7 +48,9 @@ CHOICES = {
 }
 # Optional fields: checked only when present, so a log written before they existed stays valid.
 # show_start.pick_rule (D-129): which rule chose each bit's thread; absent in a log written before it, which is "uniform".
-OPTIONAL_CHOICES = {("bridge", "kind"): ("filler", "cached"), ("show_start", "pick_rule"): ("uniform", "distinct-v1")}
+# show_start.stem_mode (D-130): present only in a show that forces opening stems, beside opening_seed and opening_set.
+OPTIONAL_CHOICES = {("bridge", "kind"): ("filler", "cached"), ("show_start", "pick_rule"): ("uniform", "distinct-v1"),
+                    ("show_start", "stem_mode"): ("grammar", "prompt")}
 # Optional numbers of a `prep` row (null when the voice cannot split the render into queue and synthesis)
 PREP_OPTIONAL = ("bank_s", "other_s", "render_queue_s", "render_s")
 PREP_DURATIONS = ("generate_s", "safety_s", "render_wait_s", *PREP_OPTIONAL)
@@ -93,7 +97,7 @@ def validate(record: dict) -> None:
     event = record["event"]
     if not isinstance(event, str) or event not in EVENTS:
         raise ValueError(f"unknown event {event!r}")
-    if event in ("prep", "bridge", "cache", "pause", "resume", "prediction", "material", "tonight", "tonight_use") and record["schema"] < 2:
+    if event in ("prep", "bridge", "cache", "pause", "resume", "prediction", "material", "opening", "tonight", "tonight_use") and record["schema"] < 2:
         raise ValueError(f"a schema 1 log has no {event} event")
     _need_keys(event, record, EVENTS[event])
     for (name, field), allowed in CHOICES.items():
@@ -148,6 +152,13 @@ def validate(record: dict) -> None:
             raise ValueError("material.recycled must be a boolean and material.seed an integer")
         if record.get("variant", "full") not in ("full", "topic"):  # optional (D-118): absent in a D-117 log, which is "full"
             raise ValueError("material.variant must be 'full' or 'topic'")
+    if event == "show_start" and record.get("opening_seed") is not None and not (_is_int(record["opening_seed"]) and record["opening_seed"] >= 0):
+        raise ValueError("show_start.opening_seed must be a non-negative integer")
+    if event == "opening":
+        if not (_is_int(record["bit"]) and isinstance(record["opening_stem"], str) and isinstance(record["opening_set"], str)):
+            raise ValueError("opening.bit must be an integer, opening.opening_stem and .opening_set strings")
+        if not (_is_number(record["opening_prob"]) and 0 < record["opening_prob"] <= 1):
+            raise ValueError("opening.opening_prob must be a number in (0, 1]")
     if event == "tonight":
         if not (isinstance(record["facts"], list) and isinstance(record["gists"], list)
                 and all(isinstance(t, str) for t in record["facts"] + record["gists"])

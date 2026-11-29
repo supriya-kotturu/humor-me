@@ -4,7 +4,7 @@ import os
 
 import httpx
 
-from app import distinct, generate, llm
+from app import distinct, generate, llm, openings
 
 log = logging.getLogger(__name__)
 CHOICES: tuple[tuple[str, str], ...] = (
@@ -17,7 +17,13 @@ MODELS = tuple(m for m, _ in CHOICES)
 PROMPT_CHOICES: tuple[tuple[str, str], ...] = (
     ("gen-v5", "v5: one connected bit, each line builds on the last (live since Nov 26)"),
     ("gen-v6", "v6: v5 + show memory: the writer is told how earlier bits opened and what they were about (Exp 43: barely cut repeats with B)"),
+    ("gen-v7", "v7: v5 + a forced opening: line 1 must start with a stem drawn for the bit, none repeated in a show (D-130, candidate until Exp 44)"),
     ("gen-v4", "v4: older baseline, lines need not connect"),
+)
+# How gen-v7's stem is enforced (D-130): in the sampling grammar (Ollama), or only asked for in the prompt and checked.
+STEM_MODE_CHOICES: tuple[tuple[str, str], ...] = (
+    (openings.GRAMMAR, "grammar: the model cannot write line 1 without the stem"),
+    (openings.PROMPT, "prompt: the stem is asked for, a reply without it is rejected"),
 )
 PROMPT_IDS = tuple(p for p, _ in PROMPT_CHOICES)
 HTTP_TIMEOUT_S = 5.0
@@ -55,6 +61,15 @@ def resolve_prompt(requested: str | None) -> str:
     return requested
 
 
+def resolve_stem_mode(requested: str | None) -> str:
+    """How gen-v7's stem is enforced; the grammar unless the operator asks for the prompt alone."""
+    if not requested:
+        return openings.GRAMMAR
+    if requested not in openings.STEM_MODES:
+        raise ValueError(f"unknown stem mode {requested!r}: expected one of {', '.join(openings.STEM_MODES)}")
+    return requested
+
+
 def resolve_pick(requested: bool | None) -> str:
     """The pick rule for a show: the checkbox when sent, else DISTINCT_PICK."""
     if requested is None:
@@ -76,7 +91,8 @@ def listing(http=generate._ollama_json) -> dict:
         return {"enabled": False, "default": None, "writers": []}
     out: dict = {"enabled": True, "default": default(),
                  "prompts": [{"id": p, "label": label} for p, label in PROMPT_CHOICES], "default_prompt": default_prompt(),
-                 "distinct_default": distinct.pick_rule() == distinct.DISTINCT}
+                 "distinct_default": distinct.pick_rule() == distinct.DISTINCT,
+                 "stem_modes": [{"id": m, "label": label} for m, label in STEM_MODE_CHOICES], "default_stem_mode": openings.GRAMMAR}
     try:
         tags = http(f"{ollama_root()}/api/tags").get("models") or []
         have = {generate._tagged(n) for m in tags for n in (m.get("name", ""), m.get("model", "")) if n}

@@ -1,12 +1,22 @@
 # humor-me
 
-A voice-only stand-up comedy agent that reads the room through laughter and picks its next
-bit with reinforcement learning. RL course final project (target Dec 8, 2026; presentation and report Dec 14).
+A voice-only stand-up comedy robot that learns which comedic style works in which room.
+Before each bit (5 jokes on one premise) a **director**, a contextual bandit (LinUCB), picks one of six
+modes, such as Neurotic or Cynic. A small writer model, fine-tuned with SFT and then DPO, writes the bit.
+A safety filter checks it, a local voice speaks it, and the operator presses a key for how hard each joke
+landed. That key press is the reward, and the director carries what it learns from show to show.
+RL course final project (demo Dec 8, 2026; presentation and report Dec 14).
 
-The agent is shown as an animated waveform, speaks through text-to-speech, listens for
-laughter, and uses a contextual bandit / sequential policy over "persona modes" to decide what
-comes next. Stand-up transcripts are used **only** to learn structure and to label laughs,
-never as text the model imitates.
+| | |
+|---|---|
+| **Director (simulation)** | LinUCB gets 97% of the laughs of a director that knows the room's taste, and 18% more than always performing as Neurotic, the mode an AI judge rates funniest (Exp 4); it holds under a human-derived taste too (Exp 13) |
+| **Trained writer** | Writer B (SFT, then DPO) beat the untrained base on 11 of 15 blind votes (Exp 38) |
+| **Safety** | Word rules, then a Claude Haiku check on every bit; caught 29 of 30 fresh offensive lines (Exp 19) |
+| **Live show** | Runs end to end: operator screen, writer, safety, voice, keys, logs; the next bit is written while the current one plays (Exp 22, Exp 31) |
+| **Not built yet** | A laugh detector that hears the room; today the operator's keys are the reward |
+| **Evidence** | Every decision: [docs/decisions.md](docs/decisions.md); every experiment, re-runnable: [notebooks/decisions.ipynb](notebooks/decisions.ipynb); charts: [notebooks/decision-plot.ipynb](notebooks/decision-plot.ipynb) |
+
+Stand-up transcripts are used **only** to learn structure, never as text the model imitates.
 
 ![The operator screen mid-show: a full-width lilac-to-blue wave of the robot's voice, the line as a subtitle, and the four reaction keys](reports/figures/operator-ui.png)
 
@@ -21,12 +31,13 @@ never as text the model imitates.
 |---|---|---|---|
 | [`pipeline/`](pipeline/README.md) | Transcript PDFs → beats/bits/sets (paused); rJokes prep | S0–S6 built, paused; R1 built | [README](pipeline/README.md) · [wiki](pipeline/wiki/README.md) |
 | [`data/`](data/README.md) | Corpus (local only) + committed config: lexicon, body trims | Active | [README](data/README.md) |
-| [`backend/`](backend/README.md) | FastAPI server: show loop, Gemini generator, safety filter, consented room recording, websocket to the UI | Live loop built (T1–T10) | [README](backend/README.md) |
+| [`backend/`](backend/README.md) | FastAPI server: show loop, director, writer calls (Ollama), safety filter, voice, consented room recording, websocket to the UI | Built | [README](backend/README.md) |
+| [`sim/`](sim/README.md) | Simulated audience, director policies and every experiment (`run()` functions, cached) | Built | [README](sim/README.md) |
 | [`frontend/`](frontend/README.md) | Next.js operator screen: voice wave, subtitle, reaction keys, consent box | Built | [README](frontend/README.md) |
 | [`scripts/`](scripts/README.md) | One-off tools: paper PDF → markdown, LLM latency probe | Active | [README](scripts/README.md) |
 | [`docs/`](docs/README.md) | Design, roadmap, data sources, pipeline spec, decision log | Active | [README](docs/README.md) · [wiki](docs/wiki/README.md) |
-| [`notebooks/`](notebooks/decisions.ipynb) | **Decision notebooks**: `decisions.ipynb` indexes every decision; `decisions-data`, `decisions-director` and `decisions-live` re-run the experiments behind them, with claim checks | Active | [decisions.ipynb](notebooks/decisions.ipynb) |
-| [`explorer/`](explorer/README.md) | GPU batch jobs on Northeastern's Explorer cluster | Used for rJokes labels (90k) | [README](explorer/README.md) |
+| [`notebooks/`](notebooks/decisions.ipynb) | **Decision notebooks**: `decisions.ipynb` indexes every decision; `decisions-data`, `decisions-director`, `decisions-live` and `decisions-model` re-run the experiments behind them, with claim checks | Active | [decisions.ipynb](notebooks/decisions.ipynb) |
+| [`explorer/`](explorer/README.md) | GPU batch jobs on Northeastern's Explorer cluster | rJokes labels (90k); writer training (SFT, DPO) | [README](explorer/README.md) |
 | [`references/`](references/md/README.md) | Reference papers (local only) and their markdown conversions | Local | [README](references/md/README.md) |
 
 ## How the pieces depend on each other
@@ -118,7 +129,7 @@ py -3.14 -m venv .venv
 cd backend
 uv venv --python 3.12 .venv
 uv pip install --python .venv/Scripts/python.exe -r requirements.txt
-cp sample.env .env          # then fill in GEMINI_BASE_URL / GEMINI_API_KEY / JOKE_WRITER_MODEL
+cp sample.env .env          # then fill in ANTHROPIC_API_KEY (safety check); the writer runs on Ollama
 cd ..
 
 # 3. Frontend
@@ -146,10 +157,15 @@ Tests (synthetic data only, never reads the corpus): `.venv/Scripts/python -m py
 Rerun from scratch at any time: delete `data/interim/` and `data/processed/`, then run
 steps 2 → 3. Everything there is regenerated; `data/raw/` and the two YAML files are inputs.
 
-### Phase B: RL in simulation *(planned, week 2)*
+### Phase B: RL in simulation
 
-Simulated audience environment + bandit/MDP policies + regret curves. See
-[docs/design.md](docs/design.md#simulated-audience-environment-primary-rl-evaluation-for-m1).
+The simulated audience and the director policies live in `sim/` ([README](sim/README.md)). Every experiment is a
+cached `run()` function; the decision notebooks re-run them all and check each claim:
+
+```sh
+.venv/Scripts/python scripts/run_notebook.py      # all decision notebooks, then the charts; exits 1 if a check fails
+.venv/Scripts/python -m sim.evaluate_policies     # e.g. compare every director across a 300-show career
+```
 
 ### Phase C: live loop
 
@@ -176,3 +192,12 @@ cd frontend && npm run dev
 - The generator is never trained on transcript text; a memorization guard rejects generated
   lines that overlap transcript n-grams.
 - Reference papers stay local; `references/md/README.md` says how to regenerate them.
+
+## Acknowledgements
+
+- Joke statistics from the rJokes dataset (Weller and Seppi, 2020); used for mode statistics only, never as joke text.
+- Stand-up transcripts from Scraps from the Loft, used locally with the site's permission to study structure; not
+  redistributed.
+- GPU time on Northeastern Research Computing's Explorer cluster.
+- Methods from HumorGen (comedic personas), DPO (Rafailov et al., 2023) and LinUCB (Li et al., 2010).
+- Code and docs were written with the AI (Claude, Anthropic); the author made every design decision.

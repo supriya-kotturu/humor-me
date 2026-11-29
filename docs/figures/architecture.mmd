@@ -1,0 +1,60 @@
+%%{init: {"theme": "default"}}%%
+flowchart LR
+    subgraph BROWSER["Browser"]
+        UI["Operator screen<br/>setup, reaction keys,<br/>waveform, consent + mic"]
+    end
+
+    subgraph LAPTOP["Laptop backend"]
+        LOOP["Show loop"]
+        DIR["Director<br/>LinUCB picks a mode"]
+        WRITE["Writer<br/>3 threads per bit"]
+        SAFE["Safety filter"]
+        TTS["Voice (Kokoro)"]
+        LOGS[("Logs + room audio")]
+    end
+
+    subgraph MODELS["Models"]
+        OLLAMA["Trained writer<br/>(Ollama, local GPU)"]
+        HAIKU["Claude Haiku<br/>safety check"]
+    end
+
+    subgraph OFFLINE["Offline"]
+        SIM["Simulated audience<br/>+ experiments"]
+        TRAIN["SFT then DPO<br/>(Explorer HPC)"]
+    end
+
+    DETECT["Laugh detector<br/>(future work)"]
+
+    UI <-->|"websocket"| LOOP
+    LOOP -->|"keys = reward"| DIR
+    DIR -->|"mode"| WRITE
+    WRITE <--> OLLAMA
+    WRITE --> SAFE
+    SAFE <--> HAIKU
+    SAFE -->|"safe bit"| LOOP
+    LOOP --> TTS
+    LOOP --> LOGS
+    LOGS -->|"relearn each show"| DIR
+    SIM -.->|"chose LinUCB"| DIR
+    TRAIN -->|"model"| OLLAMA
+    LOGS -.-> DETECT
+    DETECT -.->|"reward"| DIR
+
+    classDef ui fill:#fbdce8,stroke:#ad1457,color:#000
+    classDef rl fill:#d4f4dd,stroke:#2e7d32,color:#000
+    classDef model fill:#e8dcf8,stroke:#6a1b9a,color:#000
+    classDef infra fill:#d6e9fb,stroke:#1565c0,color:#000
+    classDef data fill:#fff4c2,stroke:#b8860b,color:#000
+    classDef api fill:#ffe0c2,stroke:#e65100,color:#000
+    classDef future fill:#f5f5f5,stroke:#757575,color:#000,stroke-dasharray: 5 5
+    class UI ui
+    class DIR,SIM rl
+    class WRITE,OLLAMA,TRAIN model
+    class LOOP,SAFE,TTS infra
+    class LOGS data
+    class HAIKU api
+    class DETECT future
+    style BROWSER fill:#fffafc,stroke:#ad1457
+    style LAPTOP fill:#f7fbff,stroke:#1565c0
+    style MODELS fill:#fbf8ff,stroke:#6a1b9a
+    style OFFLINE fill:#f8fff9,stroke:#2e7d32

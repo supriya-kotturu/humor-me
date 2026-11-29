@@ -1,12 +1,22 @@
 # humor-me
 
-A voice-only stand-up comedy agent that reads the room through laughter and picks its next
-bit with reinforcement learning. RL course final project (target Dec 8, 2026; presentation and report Dec 14).
+A voice-only stand-up comedy robot that learns which comedic style works in which room.
+Before each bit (5 jokes on one premise) a **director**, a contextual bandit (LinUCB), picks one of six
+modes, such as Neurotic or Cynic. A small writer model, fine-tuned with SFT and then DPO, writes the bit.
+A safety filter checks it, a local voice speaks it, and the operator presses a key for how hard each joke
+landed. That key press is the reward, and the director carries what it learns from show to show.
+RL course final project (demo Dec 8, 2026; presentation and report Dec 14).
 
-The agent is shown as an animated waveform, speaks through text-to-speech, listens for
-laughter, and uses a contextual bandit / sequential policy over "persona modes" to decide what
-comes next. Stand-up transcripts are used **only** to learn structure and to label laughs,
-never as text the model imitates.
+| | |
+|---|---|
+| **Director (simulation)** | LinUCB gets 97% of the laughs of a director that knows the room's taste, and 18% more than always performing as Neurotic, the mode an AI judge rates funniest (Exp 4); it holds under a human-derived taste too (Exp 13) |
+| **Trained writer** | Writer B (SFT, then DPO) beat the untrained base on 11 of 15 blind votes (Exp 38) |
+| **Safety** | Word rules, then a Claude Haiku check on every bit; caught 29 of 30 fresh offensive lines (Exp 19) |
+| **Live show** | Runs end to end: operator screen, writer, safety, voice, keys, logs; the next bit is written while the current one plays (Exp 22, Exp 31) |
+| **Not built yet** | A laugh detector that hears the room; today the operator's keys are the reward |
+| **Evidence** | Every decision: [docs/decisions.md](docs/decisions.md); every experiment, re-runnable: [notebooks/decisions.ipynb](notebooks/decisions.ipynb); charts: [notebooks/decision-plot.ipynb](notebooks/decision-plot.ipynb) |
+
+Stand-up transcripts are used **only** to learn structure, never as text the model imitates.
 
 ![The operator screen mid-show: a full-width lilac-to-blue wave of the robot's voice, the line as a subtitle, and the four reaction keys](reports/figures/operator-ui.png)
 
@@ -21,12 +31,13 @@ never as text the model imitates.
 |---|---|---|---|
 | [`pipeline/`](pipeline/README.md) | Transcript PDFs → beats/bits/sets (paused); rJokes prep | S0–S6 built, paused; R1 built | [README](pipeline/README.md) · [wiki](pipeline/wiki/README.md) |
 | [`data/`](data/README.md) | Corpus (local only) + committed config: lexicon, body trims | Active | [README](data/README.md) |
-| [`backend/`](backend/README.md) | FastAPI server: show loop, Gemini generator, safety filter, consented room recording, websocket to the UI | Live loop built (T1–T10) | [README](backend/README.md) |
+| [`backend/`](backend/README.md) | FastAPI server: show loop, director, writer calls (Ollama), safety filter, voice, consented room recording, websocket to the UI | Built | [README](backend/README.md) |
+| [`sim/`](sim/README.md) | Simulated audience, director policies and every experiment (`run()` functions, cached) | Built | [README](sim/README.md) |
 | [`frontend/`](frontend/README.md) | Next.js operator screen: voice wave, subtitle, reaction keys, consent box | Built | [README](frontend/README.md) |
 | [`scripts/`](scripts/README.md) | One-off tools: paper PDF → markdown, LLM latency probe | Active | [README](scripts/README.md) |
 | [`docs/`](docs/README.md) | Design, roadmap, data sources, pipeline spec, decision log | Active | [README](docs/README.md) · [wiki](docs/wiki/README.md) |
-| [`notebooks/`](notebooks/decisions.ipynb) | **Decision notebooks**: `decisions.ipynb` indexes every decision; `decisions-data`, `decisions-director` and `decisions-live` re-run the experiments behind them, with claim checks | Active | [decisions.ipynb](notebooks/decisions.ipynb) |
-| [`explorer/`](explorer/README.md) | GPU batch jobs on Northeastern's Explorer cluster | Used for rJokes labels (90k) | [README](explorer/README.md) |
+| [`notebooks/`](notebooks/decisions.ipynb) | **Decision notebooks**: `decisions.ipynb` indexes every decision; `decisions-data`, `decisions-director`, `decisions-live` and `decisions-model` re-run the experiments behind them, with claim checks | Active | [decisions.ipynb](notebooks/decisions.ipynb) |
+| [`explorer/`](explorer/README.md) | GPU batch jobs on Northeastern's Explorer cluster | rJokes labels (90k); writer training (SFT, DPO) | [README](explorer/README.md) |
 | [`references/`](references/md/README.md) | Reference papers (local only) and their markdown conversions | Local | [README](references/md/README.md) |
 
 ## How the pieces depend on each other
@@ -34,33 +45,71 @@ never as text the model imitates.
 ```mermaid
 %%{init: {"theme": "default"}}%%
 flowchart LR
-    RAW[/"data/raw PDFs<br/>(you download)"/] --> PIPE["pipeline/<br/>S0 ingest → S2 markers → … S6"]
-    CFG[("data/markers.yaml<br/>data/body_overrides.yaml")] --> PIPE
-    PIPE --> PROC[/"data/processed<br/>beats · bits · sets"/]
-    PROC --> RM["laugh predictor<br/>(reward model)"]
-    PROC --> SIM["simulated audience<br/>+ RL planner"]
-    RM --> BE["backend/<br/>show loop"]
-    SIM --> BE
-    BE -->|websocket| FE["frontend/<br/>waveform + operator panel"]
-    FE -->|operator events| BE
-    LLM(["LLM provider"]) --> BE
-    PROBE["scripts/latency_probe.py"] -. picks .-> LLM
+    subgraph BROWSER["Browser"]
+        UI["Operator screen<br/>setup, reaction keys,<br/>waveform, consent + mic"]
+    end
 
-    classDef data fill:#fff4c2,stroke:#b8860b,color:#000
-    classDef infra fill:#d6e9fb,stroke:#1565c0,color:#000
-    classDef model fill:#e8dcf8,stroke:#6a1b9a,color:#000
-    classDef rl fill:#d4f4dd,stroke:#2e7d32,color:#000
+    subgraph LAPTOP["Laptop backend"]
+        LOOP["Show loop"]
+        DIR["Director<br/>LinUCB picks a mode"]
+        WRITE["Writer<br/>3 threads per bit"]
+        SAFE["Safety filter"]
+        TTS["Voice (Kokoro)"]
+        LOGS[("Logs + room audio")]
+    end
+
+    subgraph MODELS["Models"]
+        OLLAMA["Trained writer<br/>(Ollama, local GPU)"]
+        HAIKU["Claude Haiku<br/>safety check"]
+    end
+
+    subgraph OFFLINE["Offline"]
+        SIM["Simulated audience<br/>+ experiments"]
+        TRAIN["SFT then DPO<br/>(Explorer HPC)"]
+    end
+
+    DETECT["Laugh detector<br/>(future work)"]
+
+    UI <-->|"websocket"| LOOP
+    LOOP -->|"keys = reward"| DIR
+    DIR -->|"mode"| WRITE
+    WRITE <--> OLLAMA
+    WRITE --> SAFE
+    SAFE <--> HAIKU
+    SAFE -->|"safe bit"| LOOP
+    LOOP --> TTS
+    LOOP --> LOGS
+    LOGS -->|"relearn each show"| DIR
+    SIM -.->|"chose LinUCB"| DIR
+    TRAIN -->|"model"| OLLAMA
+    LOGS -.-> DETECT
+    DETECT -.->|"reward"| DIR
+
     classDef ui fill:#fbdce8,stroke:#ad1457,color:#000
-    class RAW,CFG,PROC data
-    class PIPE,BE,PROBE infra
-    class RM,LLM model
-    class SIM rl
-    class FE ui
+    classDef rl fill:#d4f4dd,stroke:#2e7d32,color:#000
+    classDef model fill:#e8dcf8,stroke:#6a1b9a,color:#000
+    classDef infra fill:#d6e9fb,stroke:#1565c0,color:#000
+    classDef data fill:#fff4c2,stroke:#b8860b,color:#000
+    classDef api fill:#ffe0c2,stroke:#e65100,color:#000
+    classDef future fill:#f5f5f5,stroke:#757575,color:#000,stroke-dasharray: 5 5
+    class UI ui
+    class DIR,SIM rl
+    class WRITE,OLLAMA,TRAIN model
+    class LOOP,SAFE,TTS infra
+    class LOGS data
+    class HAIKU api
+    class DETECT future
+    style BROWSER fill:#fffafc,stroke:#ad1457
+    style LAPTOP fill:#f7fbff,stroke:#1565c0
+    style MODELS fill:#fbf8ff,stroke:#6a1b9a
+    style OFFLINE fill:#f8fff9,stroke:#2e7d32
 ```
 
-Build order: **setup → pipeline (offline data) → RL training in sim → backend + frontend
-(live)**. The backend and frontend can be developed in parallel with the pipeline; they only
-need pipeline outputs once the planner and reward model exist.
+Source: [architecture.mmd](docs/figures/architecture.mmd). Picture: [architecture.png](docs/figures/architecture.png).
+
+Build order: **setup → offline data (rJokes labels, simulated audience) → director and writer
+experiments → backend + frontend (live)**. The backend and frontend can be built in parallel
+with the offline work. The dashed boxes are future work.
 
 ## Setup
 
@@ -80,16 +129,16 @@ py -3.14 -m venv .venv
 cd backend
 uv venv --python 3.12 .venv
 uv pip install --python .venv/Scripts/python.exe -r requirements.txt
-cp sample.env .env          # then fill in GEMINI_BASE_URL / GEMINI_API_KEY / JOKE_WRITER_MODEL
+cp sample.env .env          # then fill in ANTHROPIC_API_KEY (safety check); the writer runs on Ollama
 cd ..
 
 # 3. Frontend
 cd frontend && npm install && cd ..
 ```
 
-## Running things, phase by phase
+## Running things
 
-### Phase A: build the transcript dataset (pipeline)
+### Build the transcript dataset (paused)
 
 Run from the repo root with the tooling env. Each stage reads the previous stage's output.
 
@@ -108,27 +157,27 @@ Tests (synthetic data only, never reads the corpus): `.venv/Scripts/python -m py
 Rerun from scratch at any time: delete `data/interim/` and `data/processed/`, then run
 steps 2 → 3. Everything there is regenerated; `data/raw/` and the two YAML files are inputs.
 
-### Phase B: RL in simulation *(planned, week 2)*
+### Run the simulation experiments
 
-Simulated audience environment + bandit/MDP policies + regret curves. See
-[docs/design.md](docs/design.md#simulated-audience-environment-primary-rl-evaluation-for-m1).
-
-### Phase C: live loop
+The simulated audience and the director policies live in `sim/` ([README](sim/README.md)). Every experiment is a
+cached `run()` function; the decision notebooks re-run them all and check each claim:
 
 ```sh
-# Pick an LLM provider by measuring time-to-first-token (needs backend/.env)
-backend/.venv/Scripts/python scripts/latency_probe.py --runs 5
-
-# Local writers (once): create the trained ones in Ollama, then serve with the context the show expects (D-127)
-(cd data/dpo/train/gguf && ollama create humor-qwen3-B -f Modelfile.B && ollama create humor-qwen3-C -f Modelfile.C)
-OLLAMA_NUM_PARALLEL=3 OLLAMA_CONTEXT_LENGTH=8192 ollama serve   # not the tray app: it loads at 32k context and the writer no longer fits the GPU
-
-# Backend: http://localhost:8000/health, websocket at /ws
-cd backend && .venv/Scripts/python -m uvicorn app.main:app --reload --port 8000 --env-file .env   # without it: no keys, no tonight panel, bank jokes only
-
-# Frontend (second terminal): http://localhost:3000
-cd frontend && npm run dev
+.venv/Scripts/python scripts/run_notebook.py      # all decision notebooks, then the charts; exits 1 if a check fails
+.venv/Scripts/python -m sim.evaluate_policies     # e.g. compare every director across a 300-show career
 ```
+
+### Run a show
+
+```sh
+OLLAMA_NUM_PARALLEL=3 OLLAMA_CONTEXT_LENGTH=8192 ollama serve                    # terminal 1 (quit the tray app first)
+cd backend && .venv/Scripts/python -m uvicorn app.main:app --port 8000 --env-file .env   # terminal 2
+cd frontend && npm run dev                                                         # terminal 3, then open http://localhost:3000
+```
+
+Before the first show set `JOKE_SOURCE=llm` and `ANTHROPIC_API_KEY` in `backend/.env` and pull a writer
+(`ollama pull qwen3:4b-instruct`). The full step-by-step guide (settings, simulated vs live rooms, reaction keys, rating,
+troubleshooting) is in [docs/build-and-run.md](docs/build-and-run.md).
 
 ## Data and copyright rules
 
@@ -138,3 +187,12 @@ cd frontend && npm run dev
 - The generator is never trained on transcript text; a memorization guard rejects generated
   lines that overlap transcript n-grams.
 - Reference papers stay local; `references/md/README.md` says how to regenerate them.
+
+## Acknowledgements
+
+- Joke statistics from the rJokes dataset (Weller and Seppi, 2020); used for mode statistics only, never as joke text.
+- Stand-up transcripts from Scraps from the Loft, used locally with the site's permission to study structure; not
+  redistributed.
+- GPU time on Northeastern Research Computing's Explorer cluster.
+- Methods from HumorGen (comedic personas), DPO (Rafailov et al., 2023) and LinUCB (Li et al., 2010).
+- Code and docs were written with the AI (Claude, Anthropic); the author made every design decision.

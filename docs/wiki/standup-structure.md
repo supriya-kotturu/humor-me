@@ -1,7 +1,7 @@
 # Stand-up structure
 
 **Where it fits:** the bridge between "how comedians work" and "how the agent decides".
-**Used in:** the long-form [set planner and bit writer](../design.md#long-form-set-generation),
+**Used in:** the [bit writer](../design.md#the-writer),
 the director's actions (tag again / next bit / callback), the transcript pipeline's labels
 ([beats, bits, sets](../../pipeline/wiki/beats-bits-sets.md)), and the sim's callback model.
 

@@ -2022,3 +2022,41 @@ Decided by the user, 2026-11-28: build both changes together and measure them to
 **Toggles.** The operator can switch gen-v6 ("Writer version") and the distinct pick (a checkbox) per show on the setup form, next to the writer (D-127). Defaults stay v5 and uniform until Exp 43 decides; env `PROMPT_ID` and `DISTINCT_PICK` still set the default the form opens with. Every show logs which ran (`show_start.pick_rule`, and the prompt id in each bit's `generator_id`), so live shows with either on are labelled and can be compared. Exp 43's paired sim, not these shows, decides adoption.
 
 **Result (Exp 43, 2026-11-28): not adopted; both stay off, kept as per-show toggles.** 10 paired shows of 8 bits, all written by humor-qwen3-B. Bits 2 to 8 that reuse an earlier bit's first three words: arm A (gen-v5, uniform pick, today) 74% per show on average, arm B (gen-v6 + distinct pick) 60%. Paired A minus B 0.14, bootstrap 95% CI -0.01 to +0.29: bar (a) fails twice (60% is far above the 25% bar, and the CI touches 0). Bar (b) passes: p95 bit time A 10.7 s, B 11.2 s, threads lost to time 0.8% and 0.4%. Theme repeats (Claude Haiku, reported only): A 45 of 70 bits, B 38 of 69. The vote and the spot check were not run: bar (c) only matters when (a) passes. **Why:** the writer, not the request. "I was built..." opened 35 of 80 bits in arm A and 37 of 80 in arm B; B ignores the instruction, and its 3 drafts usually open the same way, so the distinct pick has nothing different to choose. This matches the Exp 38 eval bits, where SFT is the step that narrowed the writing ("I was built to" opens 9 of 59 of A's bits, 20 of 60 of S's, 19 of 58 of B's, 4 of 59 of C's). **Next:** D-130 assigns each bit an opening style (fixing the start of line 1 instead of asking) and adds a short summary of the show so far for connected bits; the writer choice is the other lever.
+
+## <a id="d-131"></a>D-131 · 2026-11-29 — GRPO stage that penalizes repeated openers and repeated joke structure within a show (proposed, not run) (user)
+Decided by the user, 2026-11-29, in a brainstorm on replacing SFT + DPO with async GRPO. Outcome: GRPO does **not** replace SFT + DPO; it is a possible third stage on top of writer B, with rewards computed in code. Work starts 2026-11-30 or 2026-12-01. Nothing is built or run yet.
+
+**Problem.** Exp 43 (D-129): with humor-qwen3-B, 74% of bits 2 to 8 reuse an earlier bit's first three words (60% with gen-v6 + distinct pick; bar 25%). "I was built..." opened 35 of 80 and 37 of 80 bits. Exp 38's eval bits put the narrowing at SFT ("I was built to" opens 9 of 59 of A's bits, 20 of 60 of S's, 19 of 58 of B's). The prompt asked for variety and B ignored it. D-130 attacks the same number by fixing the start of line 1 from outside; D-131 would teach the writer to vary on its own.
+
+**Options.**
+
+| Option | For | Against | Chosen |
+|---|---|---|---|
+| Async GRPO replacing SFT + DPO | Online; samples always from the current policy | Needs a per-sample reward. The AI judges agreed with the user on 52% (Haiku, Exp 36) and 47% (Opus, Exp 37) of pairs; online RL exploits a noisy judge faster than DPO (B already drifted toward length). Async adds staleness correction and usually a second GPU, for a speed-up not needed (DPO B took 32 min) | No |
+| Sync GRPO with an AI-judge funniness reward | Single stage | Same failed judge | No |
+| **Sync GRPO from B, rewards computed in code, KL to B** | Every reward term is measurable without a judge; it targets B's known failures (opener repeats, safety pass 78% vs base 87%) | Novelty alone pays for odd, off-topic bits; KL slows that, does not stop it; a funniness guard still needs the user's noisy votes | **Yes, gated on D-130** |
+| Do nothing beyond D-130 | Cheapest | No trained fix to compare against in the report | Fallback if the gate is not met and the user skips the comparison |
+
+**Gate (measure before cut, point 2).** Read D-130's opener-repeat share first. Build D-131 only if it is above 25% per show, or if the user wants the comparison for the report. If D-130 already meets the bar, the prize on this number is near zero.
+
+**Reward sketch (per sampled bit).** The prompt carries gen-v6's show memory (earlier openers and topics); without it a repeat cannot be seen.
+- Opener repeat: minus the highest similarity between the new bit's opening words and every earlier bit's opening words. Embedding cosine, not exact match, so "So, I was built" does not count as new.
+- Structure repeat: minus the highest similarity between the new bit's joke shape and earlier bits' shapes, plus the same within the thread (5 jokes of one shape). **Open:** how to measure shape in code. Candidates: embedding of the bit with nouns and names masked; a part-of-speech skeleton of the setup line. An LLM label is a judge and is avoided unless the code options fail a hand check.
+- Safety: +1 if the bit passes the safety filter (rules-v4 + check), else 0.
+- Format: 0 unless exactly 5 jokes per thread (D-111).
+- KL penalty to B, so it stays near the writer that won Exp 38.
+
+**Setup sketch.** qwen3:4b-instruct writer B as start, LoRA, group size 8, TRL's synchronous GRPO trainer with colocated vLLM on one Explorer GPU (the user runs the job). **Open:** whether courses-gpu memory holds vLLM next to the trainer for a 4B model.
+
+**Bars (proposed; the user confirms them before any run).** Paired sim shows, same seeds and slots as Exp 43, B against B+GRPO:
+(a) opener-repeat share at most 2/8 per show AND paired CI of B minus B+GRPO above 0;
+(b) structure-repeat share lower than B's with paired CI above 0 (no absolute bar until the measure exists);
+(c) safety pass rate at least B's 78%;
+(d) latency: p95 bit time inside 12 s, at most 5% of threads lost to time;
+(e) funniness guard: 10 blind pairs, B+GRPO wins or ties at least 5. The user's votes repeat only 60% of the time, so (e) only catches a large drop.
+
+**What is made up.** Nothing from `audience.yaml`; only the writer is exercised.
+
+**Judgment calls, not measured.** That a code reward beats a judge reward here (follows from Exp 36/37, not tested for GRPO); starting from B instead of A, even though SFT is where the narrowing started; reward weights; group size 8; the embedding model; reusing D-129's 2/8 bar.
+
+**Risk.** Reward hacking on the similarity terms (rare words, odd openings that read as new to an embedding); GRPO undoing B's Exp 38 win, which only a re-vote shows; 2 to 3 days of work before the 2026-12-08 target.

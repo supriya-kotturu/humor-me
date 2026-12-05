@@ -17,6 +17,7 @@ from app import generate, llm  # noqa: E402
 from app import tonight as app_tonight  # noqa: E402
 from sim import dpo_pairs as dp  # noqa: E402
 from sim import dpo_train as dt  # noqa: E402
+from sim import s2_data as s2d  # noqa: E402
 from tests.test_dpo_pairs import FakeOllama, FakeSafety, day  # noqa: E402
 
 QWEN = "qwen3:4b-instruct"
@@ -378,6 +379,110 @@ def test_export_refuses_with_no_labels_or_a_pair_still_missing(pool, written):
     dt.label_all(FakeJudge(), "train", QWEN, teach_pairs(), pool, written, out=lambda *_: None, limit=4)
     with pytest.raises(SystemExit, match="not labelled yet"):
         dt.export(QWEN, written, out=lambda *_: None)
+
+
+# --- the DPO-only export (D-137) -----------------------------------------------------------------------------------------
+
+S2E1 = "humor-qwen3-S2e1"
+S2E1_FILES = {"dpo_S2e1.jsonl", "dpo_S2e1_val.jsonl", "manifest_S2e1.json"}
+
+
+def s2e1_root(pool, tmp_path, n=3, judge=None, writer=S2E1):
+    for k, p in enumerate(train_prompts(pool, n)):
+        dp._write(dp.bit_path(tmp_path, "train", p["id"], S2E1), bit_record(p, n_threads=4, unsafe=(1,) if k == 1 else (), writer=writer))
+    dp._write(dp.pool_path(tmp_path), pool)
+    dt.label_all(judge or FakeJudge(), "train", S2E1, teach_pairs(), pool, tmp_path, out=lambda *_: None)
+    return tmp_path
+
+
+def test_dpo_only_export_writes_one_data_file_and_its_manifest_and_no_sft(pool, tmp_path):
+    root = s2e1_root(pool, tmp_path)
+    manifest = s2d.export_dpo_only(S2E1, root, root / "train", out=lambda *_: None)
+    assert sorted(f.name for f in (root / "train").iterdir()) == ["dpo_S2e1.jsonl", "dpo_S2e1_val.jsonl", "manifest_S2e1.json"]
+    rows = dt.read_jsonl(root / "train" / "dpo_S2e1.jsonl")
+    val = dt.read_jsonl(root / "train" / "dpo_S2e1_val.jsonl")
+    assert len(rows) + len(val) == 9 == manifest["dpo"] and (len(rows), len(val)) == (6, 3) == (manifest["file"]["rows"], manifest["val_file"]["rows"])
+    assert manifest["sft"] is None and (manifest["train_pairs"], manifest["val_pairs"]) == (6, 3)
+    rep = manifest["chosen_first_lines"]
+    assert rep["bars"]["hardware_share_max"] == 0.15 and rep["per_pair_row"]["rows"] == 6 and rep["distinct_chosen_threads"]["rows"] == 4
+    assert 0.0 <= rep["per_pair_row"]["hardware_share"] <= 1.0 and rep["per_pair_row"]["max_stem"] is not None
+    assert json.loads((root / "train" / "manifest_S2e1.json").read_text()) == json.loads(json.dumps(manifest))
+    assert manifest["writer"] == S2E1 and manifest["file"]["sha8"] == dt.sha(root / "train" / "dpo_S2e1.jsonl")
+
+
+def test_dpo_only_export_leaves_bs_files_untouched(pool, written, exported):
+    root, _ = exported  # B's export is on disk
+    before = {f.name: f.read_bytes() for f in (root / "train").iterdir()}
+    for k, p in enumerate(train_prompts(pool, 3)):
+        dp._write(dp.bit_path(root, "train", p["id"], S2E1), bit_record(p, n_threads=4, writer=S2E1))
+    dt.label_all(FakeJudge(), "train", S2E1, teach_pairs(), pool, root, out=lambda *_: None)
+    s2d.export_dpo_only(S2E1, root, root / "train", out=lambda *_: None)
+    after = {f.name: f.read_bytes() for f in (root / "train").iterdir()}
+    assert {k: v for k, v in after.items() if k not in S2E1_FILES} == before
+    assert set(after) - set(before) == S2E1_FILES
+
+
+def test_dpo_only_export_checks_the_writer_of_every_record(pool, tmp_path):
+    root = s2e1_root(pool, tmp_path)
+    for f in (root / "bits" / "train-humor-qwen3-S2e1").glob("*.json"):
+        assert json.loads(f.read_text())["writer"] == S2E1
+    other = tmp_path / "other"
+    s2e1_root(pool, other, writer=QWEN)  # bits in the S2e1 folder that another model wrote
+    with pytest.raises(SystemExit, match="no bits|not written|not labelled|no labels|has not written"):
+        s2d.export_dpo_only(S2E1, other, other / "train", out=lambda *_: None)
+    assert not (other / "train").exists()
+    rows = dt.read_jsonl(dt.label_file(root, "train", S2E1))
+    rows.append({"bit": "t9999", "i": 0, "j": 1, "status": "label", "winner": 0, "ab": "A", "ba": "B"})
+    dt.label_file(root, "train", S2E1).write_text("".join(json.dumps(r) + chr(10) for r in rows), encoding="utf-8")
+    with pytest.raises(SystemExit, match="has not written"):
+        s2d.export_dpo_only(S2E1, root, root / "train", out=lambda *_: None)
+
+
+def test_dpo_only_export_keeps_consistent_labels_only_and_skips_garbled_and_identical(pool, tmp_path):
+    root = s2e1_root(pool, tmp_path, n=1, judge=FakeJudge(position_bias=True))
+    assert s2d.export_dpo_only(S2E1, root, root / "train", out=lambda *_: None)["dpo"] == 0  # every pair's orders disagreed
+    assert dt.read_jsonl(root / "train" / "dpo_S2e1.jsonl") == []
+    root = s2e1_root(pool, tmp_path / "ok", n=2)
+    p0, p1 = train_prompts(pool, 2)
+    bit = dp._read(dp.bit_path(root, "train", p0["id"], S2E1))
+    bit["threads"][1]["lines"][1] = 'premise": broken'  # garbled: out of every pair
+    dp._write(dp.bit_path(root, "train", p0["id"], S2E1), bit)
+    bit = dp._read(dp.bit_path(root, "train", p1["id"], S2E1))
+    bit["threads"][2]["raw"] = bit["threads"][0]["raw"]  # same reply as thread 0, no preference (thread 1 is unsafe here)
+    dp._write(dp.bit_path(root, "train", p1["id"], S2E1), bit)
+    dt.label_all(FakeJudge(), "train", S2E1, teach_pairs(), pool, root, out=lambda *_: None)
+    m = s2d.export_dpo_only(S2E1, root, root / "train", out=lambda *_: None)
+    rows = dt.read_jsonl(root / "train" / "dpo_S2e1.jsonl")
+    assert m["skipped_identical"] == 1 and m["dropped_garbled_threads"] == 1 and m["dropped_garbled_pairs"] == 2
+    rows += dt.read_jsonl(root / "train" / "dpo_S2e1_val.jsonl")
+    assert sorted(r["id"] for r in rows) == sorted([f"{p0['id']}-0-2", f"{p1['id']}-0-3", f"{p1['id']}-2-3"])
+
+
+def test_the_validation_split_is_by_bit_seeded_and_never_shares_a_bit(pool, tmp_path):
+    ids = [f"t{i:04d}" for i in range(200)]
+    held = s2d.split_bits(ids)
+    assert len(held) == 20 and held <= set(ids)
+    assert held == s2d.split_bits(list(reversed(ids))) == s2d.split_bits(ids)  # deterministic, whatever the input order
+    assert held != s2d.split_bits(ids, seed="another") and s2d.split_bits(["only"]) == set() and len(s2d.split_bits(["a", "b"])) == 1
+    root = s2e1_root(pool, tmp_path, n=3)
+    m = s2d.export_dpo_only(S2E1, root, root / "train", out=lambda *_: None)
+    train = dt.read_jsonl(root / "train" / "dpo_S2e1.jsonl")
+    val = dt.read_jsonl(root / "train" / "dpo_S2e1_val.jsonl")
+    bit = lambda r: r["id"].rsplit("-", 2)[0]  # noqa: E731
+    assert {bit(r) for r in train}.isdisjoint({bit(r) for r in val}) and {bit(r) for r in val} == set(m["validation"]["held_out_bits"])
+    again = s2d.export_dpo_only(S2E1, root, root / "train", out=lambda *_: None)
+    assert again["validation"] == m["validation"] and again["val_file"] == m["val_file"]
+
+
+def test_dpo_only_export_refuses_without_labels_or_with_pairs_missing(pool, tmp_path):
+    dp._write(dp.pool_path(tmp_path), pool)
+    with pytest.raises(SystemExit, match="no labels"):
+        s2d.export_dpo_only(S2E1, tmp_path, tmp_path / "train", out=lambda *_: None)
+    for p in train_prompts(pool, 2):
+        dp._write(dp.bit_path(tmp_path, "train", p["id"], S2E1), bit_record(p, writer=S2E1))
+    dt.label_all(FakeJudge(), "train", S2E1, teach_pairs(), pool, tmp_path, out=lambda *_: None, limit=3)
+    with pytest.raises(SystemExit, match="not labelled yet"):
+        s2d.export_dpo_only(S2E1, tmp_path, tmp_path / "train", out=lambda *_: None)
 
 
 # --- the laptop's Modelfile ----------------------------------------------------------------------------------------------

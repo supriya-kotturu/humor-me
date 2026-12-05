@@ -91,6 +91,16 @@ Compare with B's table above: B's chosen reward falls, C's rises.
 
 Annotated logs: [start of training](../../reports/figures/dpo/dpo-C-training-start.png), [end of training](../../reports/figures/dpo/dpo-C-training-log.png).
 
+## Reading a training run (S2e1D)
+
+DPO on S2e1 with Haiku's picks: 3,229 training pairs, 3 passes, 2 h 33 min. This run also scores 381 held-out pairs at the end of each pass, so it shows when to stop.
+
+- **Held-out loss is lowest after pass 2** (0.490) and rises after pass 3 (0.521): the third pass overfits.
+- **Agreement with Haiku on held-out pairs is 75% to 77% on every pass**, a tie within the noise.
+- **The preferred bits drop more than the gap grows, on every pass.** Like B, it wins mostly by pushing both bits down. The rule fixed before training then takes pass 1 (S2e1D). Pass 2 is merged too (S2e1D2), to check whether the pass matters.
+
+![S2e1D's held-out scores after each pass](../../reports/figures/dpo/dpo-S2e1D-epochs.png)
+
 ## Both writers' files
 
 Job results: [sacct](../../reports/figures/dpo/dpo-B-sacct.png). The two GGUF files have different hashes, so B and C are different models: [hashes](../../reports/figures/dpo/gguf-hashes.png).

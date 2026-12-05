@@ -696,6 +696,89 @@ def export(writer: str, root: pathlib.Path | None = None, out_dir: pathlib.Path 
     return manifest
 
 
+def writer_name(writer: str) -> str:
+    """The short name a DPO-only export carries: `humor-qwen3-S2e1` is `S2e1` (dpo_S2e1.jsonl, manifest_S2e1.json)."""
+    return writer.removeprefix("humor-qwen3-")
+
+
+VAL_BIT_SHARE = 0.10  # D-137: a tenth of the bits, whole bits (pairs of one bit share threads), judgment call, not measured
+VAL_SEED = "s2e1-dpo-val-v1"
+
+
+def split_bits(bit_ids: list[str], share: float = VAL_BIT_SHARE, seed: str = VAL_SEED) -> set[str]:
+    """The bits held out for validation: a seeded order over the sorted ids (so the same bits and seed always give the same set),
+    the first round(share * n) of them, at least one when there are two or more bits."""
+    ids = sorted(bit_ids)
+    order = sorted(ids, key=lambda b: hashlib.sha256(f"{seed}:{b}".encode()).hexdigest())
+    n = round(share * len(ids)) if len(ids) >= 2 else 0
+    return set(order[:max(1, n)] if len(ids) >= 2 else [])
+
+
+def dpo_report(rows: list[dict]) -> dict:
+    """Reported numbers (no gate, D-137) over the chosen replies' first lines: the hardware share against S2's 15% bar and the
+    opener-stem shares against its 5% and 20% bars. Over every pair row (a thread chosen in two pairs counts twice, as DPO sees it)
+    and over the distinct chosen threads (as the SFT gate counts rows)."""
+    def numbers(chosen: list[str]) -> dict:
+        nums = gate_numbers([{"completion": c} for c in chosen])
+        return {k: nums[k] for k in ("rows", "distinct_stems", "max_stem", "max_stem_share", "top4_share", "hardware_share", "top_stems")}
+    return {"bars": {"hardware_share_max": BARS["hardware_share_max"], "stem_share_max": BARS["stem_share_max"], "top4_share_max": BARS["top4_share_max"]},
+            "per_pair_row": numbers([r["chosen"] for r in rows]), "distinct_chosen_threads": numbers(list(dict.fromkeys(r["chosen"] for r in rows)))}
+
+
+def export_dpo_only(writer: str, root: pathlib.Path | None = None, out_dir: pathlib.Path | None = None, out=print) -> dict:
+    """D-137: DPO pairs for one writer's bits on S2's pool (`data/dpo-s2/`) and nothing else. Writes `dpo_<name>.jsonl` and
+    `manifest_<name>.json` into `data/dpo/train/` and touches no other file there (B's sft_B, dpo_B, dpo_C, eval_prompts, manifest.json
+    and S2's SFT files stay as they are). Same pair rules as B's export (`dt.export_b`: consistent labels only, no byte-identical
+    pairs, no garbled thread). Every bit must have been written by `writer`, so another model's bits cannot end up in the file."""
+    root, d = root or DATA, out_dir or TRAIN_OUT
+    pool = dp._read(dp.pool_path(root))
+    if pool is None:
+        raise SystemExit("run `python -m sim.s2_data pool` first")
+    path = dt.label_file(root, "train", writer)
+    if not path.exists():
+        raise SystemExit(f"no labels at {path}: run `label` first")
+    rows = dt.read_jsonl(path)
+    summary = dt.label_summary(rows)
+    if summary["missing"]:
+        raise SystemExit(f"{summary['missing']} pairs are not labelled yet: rerun `label` until none is missing")
+    bits = {p["id"]: rec for p, rec in dt.written_bits("train", writer, pool, root)}
+    if not bits:
+        raise SystemExit(f"no bits written by {writer} for this pool in {dp.bits_folder('train', writer)}: nothing to export")
+    wrong = sorted(b for b, rec in bits.items() if rec.get("writer") != writer)
+    if wrong:
+        raise SystemExit(f"{len(wrong)} bits were not written by {writer} (first: {wrong[0]}): not exporting")
+    unknown = sorted({r["bit"] for r in rows} - set(bits))
+    if unknown:
+        raise SystemExit(f"labels name {len(unknown)} bits that {writer} has not written for this pool (first: {unknown[0]}): not exporting")
+    stats: dict = {}
+    _, dpo, counts = dt.export_b(rows, bits, stats)
+    name = writer_name(writer)
+    val_bits = split_bits(list(bits))
+    bit_of = lambda r: r["id"].rsplit("-", 2)[0]  # noqa: E731 - a pair row's id is <bit>-<i>-<j>
+    train_rows = [r for r in dpo if bit_of(r) not in val_bits]
+    val_rows = [r for r in dpo if bit_of(r) in val_bits]
+    assert not {bit_of(r) for r in train_rows} & {bit_of(r) for r in val_rows}, "a bit is on both sides of the split"
+    data_path, val_path = d / f"dpo_{name}.jsonl", d / f"dpo_{name}_val.jsonl"
+    dt.write_jsonl(data_path, train_rows)
+    dt.write_jsonl(val_path, val_rows)
+    manifest = {"writer": writer, "split": "train", "pool_digest": pool["digest"], "labels_digest": dt.sha(path), "labels": summary,
+                "bits_written": len(bits), "pairs_total": len(rows), "dpo": counts["dpo"], "train_pairs": len(train_rows), "val_pairs": len(val_rows), "skipped_no_reply": counts["skipped_no_reply"],
+                "skipped_identical": counts["skipped_identical"], "dropped_garbled_threads": len(stats.get("threads", ())),
+                "dropped_garbled_pairs": stats.get("pairs", 0), "chosen_first_lines": dpo_report(train_rows),
+                "validation": {"share_of_bits": VAL_BIT_SHARE, "seed": VAL_SEED, "rule": "whole bits held out, seeded, frozen here before training; all pairs of a held-out bit go to the val file",
+                               "bits": len(val_bits), "train_bits": len(bits) - len(val_bits), "held_out_bits": sorted(val_bits)},
+                "file": {"name": data_path.name, "rows": len(train_rows), "sha8": dt.sha(data_path)},
+                "val_file": {"name": val_path.name, "rows": len(val_rows), "sha8": dt.sha(val_path)}, "sft": None}
+    dp._write(d / f"manifest_{name}.json", manifest)
+    out(f"{len(dpo)} pairs from {len(bits)} bits ({summary['dropped']} pairs dropped: orders disagreed): {len(train_rows)} train rows "
+        f"({data_path.name}), {len(val_rows)} validation rows from {len(val_bits)} held-out bits ({val_path.name})")
+    for k, v in manifest["chosen_first_lines"].items():
+        if k != "bars":
+            out(f"chosen first lines, {k}: hardware {v['hardware_share']:.1%} (bar <= {BARS['hardware_share_max']:.0%}), max stem "
+                f"{v['max_stem']!r} {v['max_stem_share'] or 0:.1%} (bar <= {STEM_CAP:.0%}), top 4 {v['top4_share'] or 0:.1%} (bar <= 20%); reported, not a gate")
+    return manifest
+
+
 # --- the data gate -------------------------------------------------------------------------------------------------------
 # D-132. Rows: proposed 1,200, lowered to 800 by the user (2026-12-01) after the connected-only export gave 869 (S trained on 728);
 # a judgment call made after seeing the result, not measured. The other bars are as proposed.
@@ -806,6 +889,7 @@ def main() -> None:
     ap.add_argument("--record", action="store_true", help="gate: save the numbers as reports/metrics/s2_data.json")
     ap.add_argument("--extend", type=int, help="pool: grow the frozen training split by this many bits (even); then write and label the new ones")
     ap.add_argument("--funny", action="store_true", help="gate: score the filtered export (sft_S2_funny.jsonl) instead of the unfiltered one")
+    ap.add_argument("--dpo-only", action="store_true", help="export: DPO pairs only for --writer (dpo_<name>.jsonl, manifest_<name>.json), no SFT file (D-137)")
     ap.add_argument("--conn", action="store_true", help="gate: score the connected-only export (sft_S2_conn.jsonl), the data S2 trains on")
     a = ap.parse_args()
     if a.env_file:
@@ -862,7 +946,10 @@ def main() -> None:
         dt.label_all(dt.make_label_client(), "train", a.writer, pairs, pool, root=DATA, workers=a.workers, limit=a.limit)
         return
     if a.command == "export":
-        export(a.writer)
+        if a.dpo_only:
+            export_dpo_only(a.writer)
+        else:
+            export(a.writer)
         return
     kind = "_conn" if a.conn else "_funny" if a.funny else ""
     files = {"_conn": (SFT_CONN, MANIFEST_CONN), "_funny": (SFT_FUNNY, MANIFEST_FUNNY), "": (SFT_FILE, MANIFEST_FILE)}[kind]

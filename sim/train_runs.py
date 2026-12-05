@@ -23,6 +23,7 @@ RUNS = {"S": ("sft", "sft_B.jsonl, 728 rows", "sft_B/checkpoint-182"),
         "B": ("dpo", "dpo_B.jsonl, Haiku's pairs, on top of S", "dpo_B"),
         "C": ("dpo", "dpo_C.jsonl, the user's 119 pairs, on the base", "dpo_C"),
         "S2": ("sft", "sft_S2_conn.jsonl, 869 rows, S's recipe", "sft_S2/checkpoint-218"),
+        "S2e1D": ("dpo", "dpo_S2e1.jsonl, Haiku's pairs on S2e1's own bits (3 epochs), validation by bit", "dpo_S2e1/checkpoint-<last>"),
         "S2_4ep": ("sft", "sft_S2_conn.jsonl, 869 rows, 4 epochs, 60 validation rows", "sft_S2_4ep/checkpoint-436")}
 SMOOTH = 10  # steps in the rolling mean of a curve; judgment call, not measured
 TAIL = 10  # steps averaged for "final loss"
@@ -40,6 +41,48 @@ def rolling(x: list[float], k: int = SMOOTH) -> list[float]:
     """Trailing mean over up to k steps (the first steps average what exists), so the curve starts at step 1."""
     c = np.cumsum([0.0, *x])
     return [float((c[i + 1] - c[max(0, i + 1 - k)]) / (i + 1 - max(0, i + 1 - k))) for i in range(len(x))]
+
+
+DPO_METRICS = ("loss", "rewards/accuracies", "rewards/margins", "rewards/chosen", "rewards/rejected", "logps/chosen", "logps/rejected")
+TIE = 0.01  # D-137: validation losses within this are a tie, the earlier epoch wins
+
+
+def epoch_of(r: dict) -> int:
+    return int(round(r["epoch"]))
+
+
+def dpo_by_epoch(train: list[dict], evals: list[dict]) -> dict:
+    """Per epoch: the mean of each DPO metric over that epoch's training steps, and the validation value at its end (D-137)."""
+    out = {}
+    for e in sorted({epoch_of(r) for r in evals} | {int(np.ceil(r["epoch"] - 1e-9)) for r in train}):
+        xs = [r for r in train if e - 1 < r["epoch"] <= e + 1e-9]
+        ev = next((r for r in evals if epoch_of(r) == e), None)
+        out[str(e)] = {"train": {m: float(np.mean([r[m] for r in xs if m in r])) for m in DPO_METRICS if any(m in r for r in xs)},
+                       "val": {m: ev[f"eval_{m}"] for m in DPO_METRICS if ev and f"eval_{m}" in ev}}
+    return out
+
+
+def pick_epoch(by_epoch: dict, tie: float = TIE) -> dict:
+    """D-137's rule, fixed before training: the epoch with the lowest validation loss; epochs within `tie` of that loss are tied and
+    the earliest takes it. Flag it when validation logps/chosen has fallen by more than the margin gained: with a fixed reference,
+    rewards/chosen is beta times the change in logps/chosen and rewards/margins beta times the gain in the chosen-minus-rejected
+    gap, so beta cancels and the test is `-rewards/chosen > rewards/margins`. A flagged pick moves to the earlier epoch (the next
+    earlier one that is not flagged, else epoch 1)."""
+    val = {int(e): v["val"] for e, v in by_epoch.items() if "loss" in v["val"]}
+    if not val:
+        return {"picked": None, "reason": "no validation loss logged"}
+    best = min(v["loss"] for v in val.values())
+    picked = min(e for e, v in val.items() if v["loss"] <= best + tie + 1e-12)
+
+    def flagged(e: int) -> bool:
+        v = val[e]
+        return "rewards/chosen" in v and "rewards/margins" in v and -v["rewards/chosen"] > v["rewards/margins"]
+    first = picked
+    flags = {e: flagged(e) for e in sorted(val)}
+    while picked > min(val) and flags[picked]:
+        picked = max(e for e in val if e < picked)
+    return {"picked": picked, "lowest_val_loss_epoch": first, "flagged": flags, "moved_for_logps_chosen": picked != first,
+            "val_loss": {str(e): v["loss"] for e, v in sorted(val.items())}}
 
 
 def summarize(state: dict, kind: str) -> dict:
@@ -61,6 +104,9 @@ def summarize(state: dict, kind: str) -> dict:
     if kind == "dpo":
         out["final_reward_accuracy"] = float(np.mean([r["rewards/accuracies"] for r in train[-TAIL:]]))
         out["final_reward_margin"] = float(np.mean([r["rewards/margins"] for r in train[-TAIL:]]))
+        if any(k.startswith("eval_rewards/") for r in evals for k in r):
+            out["dpo_by_epoch"] = dpo_by_epoch(train, evals)
+            out["pick"] = pick_epoch(out["dpo_by_epoch"])
     return out
 
 

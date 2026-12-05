@@ -1,5 +1,9 @@
 """Exp 44 (D-132), model side: does S2e1 stop repeating its openers without becoming less connected or less safe than the base, and is it funnier?
 
+D-139 (2026-12-04): the user dropped all human votes. The code metrics (`write`, `metrics`) now cover every writer that has bits (A, B, C, S, S2,
+S2e1, S2e4 and later S2e1D and S2e1D2), paired against A. `plan`, `bar`, `vote` and `score` below are kept callable but UNUSED: nothing reads their
+output. The funniness comparison is `sim/writer_tourney.py` (a Claude judge, reported only).
+
 A is the base qwen3:4b-instruct. S2e1 is the base after SFT on 869 varied, connected rows (epoch 1 of the 4-epoch run), fixed by the user on
 2026-12-04 (practice-show impression, lowest validation loss; a judgment call, not measured). S was trained on different data (728 rows whose openers
 are 91% four stems), so S is in no paired comparison; the vote and the gate are S2e1 against A, whose only difference is the SFT.
@@ -7,15 +11,18 @@ The bench has two halves: code-only measures over each writer's eval bits (no vo
 
 Usage (laptop; Ollama serving ONE writer at a time; `--env-file` from a worktree is the main checkout's backend/.env; `data/` is gitignored):
     python -m sim.s2_eval write --writer qwen3:4b-instruct --env-file backend/.env   # A: 60 eval bits -> data/dpo-s2/eval/<writer>/, resumable
-    python -m sim.s2_eval write --writer humor-qwen3-S2e1 --env-file backend/.env    # repeat per writer (S2e1, and S2, S2e4 for the epoch comparison)
+    python -m sim.s2_eval write --writer humor-qwen3-S2e1 --env-file backend/.env    # repeat per writer: S2e1, B, C, S, S2, S2e4, later S2e1D, S2e1D2
     python -m sim.s2_eval metrics [--no-judge] [--yes] [--record] --env-file backend/.env   # prints the judge calls and cost first; -> reports/metrics/s2_eval_metrics.json
+    # UNUSED since D-139 (votes dropped), kept callable:
     python -m sim.s2_eval plan [--s2 NAME]            # 15 blind pairs, S2e1 (or --s2) against A
     python -m sim.s2_eval bar --wins 10               # the user fixes the bar BEFORE any vote; `vote` refuses without it
     python -m sim.s2_eval vote [--limit N]            # blind, resumable, no skip
     python -m sim.s2_eval score --record              # -> reports/metrics/s2_eval.json
 
-Writers (Ollama names): A qwen3:4b-instruct (the reference every paired number is against), S humor-qwen3-S (descriptive row only: different training
-data, not compared), S2 humor-qwen3-S2 (2 epochs), S2e1..S2e4 humor-qwen3-S2eK (the checkpoints of a 4-epoch run). The epoch comparison (S2e1 and S2e4
+Writers (Ollama names): A qwen3:4b-instruct (the reference every paired number is against), B humor-qwen3-B and C humor-qwen3-C (Exp 38's DPO
+writers), S humor-qwen3-S (descriptive row only: different training data, not compared), S2 humor-qwen3-S2 (2 epochs), S2e1..S2e4
+humor-qwen3-S2eK (the checkpoints of a 4-epoch run), S2e1D humor-qwen3-S2e1D (D-137's rule pick, DPO epoch 1) and S2e1D2 humor-qwen3-S2e1D2 (DPO epoch 2, a check on the
+epoch choice), both may be missing. The epoch comparison (S2e1 and S2e4
 minus S2: same data, epochs only) is reported and picks nothing. `write` takes any Ollama name.
 
 The 60 prompts are the pool's eval split (the file `data/dpo/train/eval_prompts_S2.jsonl`); `write` refuses if the pool and that file differ. The
@@ -48,8 +55,13 @@ from sim import thread_coherence as tc  # noqa: E402
 
 NAME = "s2_eval"
 METRICS_NAME = "s2_eval_metrics"
-WRITERS = {"A": "qwen3:4b-instruct", "S": "humor-qwen3-S", "S2": "humor-qwen3-S2", **{f"S2e{k}": f"humor-qwen3-S2e{k}" for k in range(1, 5)}}
+# D-139: every writer with bits gets a row (the tournament, `sim/writer_tourney.py`, reads the same bits). B and C are the Exp 38 writers
+# (DPO on Haiku's labels, DPO on the user's pairs); S2e1D and S2e1D2 (D-137, S2e1 plus DPO, epochs 1 and 2) may be missing: a writer with no bits is left out.
+WRITERS = {"A": "qwen3:4b-instruct", "B": "humor-qwen3-B", "C": "humor-qwen3-C", "S": "humor-qwen3-S", "S2": "humor-qwen3-S2",
+           **{f"S2e{k}": f"humor-qwen3-S2e{k}" for k in range(1, 5)}, "S2e1D": "humor-qwen3-S2e1D",
+           "S2e1D2": "humor-qwen3-S2e1D2"}
 BASE = "A"  # every paired difference is a writer minus A (the base model)
+UNUSED = "D-139 (2026-12-04): human votes are dropped. This command is kept callable but nothing uses it; the bench's result is `metrics`, and `sim/writer_tourney.py` ranks S2e1."
 NOT_COMPARED = "S"  # trained on different data: a descriptive row only, in no paired comparison
 CHOSEN = "S2e1"  # fixed by the user, 2026-12-04; the vote's writer
 EPOCHS = {"S2": 2, **{f"S2e{k}": k for k in range(1, 5)}}  # the S2 variants of one 4-epoch recipe; the epoch comparison is minus S2
@@ -620,6 +632,119 @@ def vote_table(res: dict) -> str:
     return "\n".join(rows)
 
 
+# --- an informal blind vote between any two writers (D-139) --------------------------------------------------------------
+# The user asked on 2026-12-04 to hear a few B vs S2e1 pairs. Reported only, gates nothing: at 10 pairs even 8 wins has a Wilson 95%
+# interval of about 49% to 94%. Own plan and answer files per pair of writers, so the S2e1-against-A files above stay untouched.
+
+PAIR_SEED = "s2-eval-pair-v1"
+PAIR_N = 10
+
+
+def pair_dir(root: pathlib.Path, a: str, b: str) -> pathlib.Path:
+    return vote_dir(root) / f"pair-{a}-{b}"
+
+
+def pair_votes(root: pathlib.Path, a: str, b: str) -> dict:
+    return dp._read(pair_dir(root, a, b) / "vote.json") or {"seed": PAIR_SEED, "answers": {}}
+
+
+def plan_pair(prompts: list[dict], root: pathlib.Path, a: str, b: str, n: int = PAIR_N) -> list[dict]:
+    """The first `n` prompts, in a seeded order, where both writers have a usable thread. Side seeded per prompt; `trained_left` means `a` is
+    on the left. Presentation order seeded. Ties allowed, no skip."""
+    ids = sorted(p["id"] for p in prompts)
+    random.Random(f"{PAIR_SEED}:{a}:{b}:order").shuffle(ids)
+    by_id = {p["id"]: p for p in prompts}
+    items = []
+    for pid in ids:
+        if len(items) >= n:
+            break
+        la, lb = first_thread(bit_of(root, writer_of(a), by_id[pid])), first_thread(bit_of(root, writer_of(b), by_id[pid]))
+        if la is None or lb is None:
+            continue
+        left = random.Random(f"{PAIR_SEED}:{a}:{b}:side:{pid}").random() < 0.5
+        items.append({"pid": pid, "comp": f"{a}-{b}", "trained_left": left, "left": la if left else lb, "right": lb if left else la})
+    random.Random(f"{PAIR_SEED}:{a}:{b}:present").shuffle(items)
+    return items
+
+
+def vote_pair(items: list[dict], root: pathlib.Path, a: str, b: str, limit: int | None = None, read=input, out=print) -> int:
+    """1, 2, t (tie) or q. No skip, each answer stamped, no tally shown. The first answer freezes the plan."""
+    state = pair_votes(root, a, b)
+    if de.plan_changed(items, state):
+        raise SystemExit("the eval bits changed after voting began (the plan is not the one voted on): restore them")
+    state.setdefault("plan", de.frozen_plan(items))
+    asked = 0
+    for item in items:
+        key = de.vote_key(item)
+        if key in state["answers"]:
+            continue
+        if limit is not None and asked >= limit:
+            break
+        out(f"\nPair {len(state['answers']) + 1} of {len(items)}")
+        for side in ("left", "right"):
+            out(f"--- {'1' if side == 'left' else '2'}\n" + dp.lines_text(item[side]))
+        while True:
+            ans = read("Which is funnier? [1/2/t=tie/q=stop] ").strip().lower()
+            if ans in ("1", "2", "t", "q"):
+                break
+        if ans == "q":
+            break
+        state["answers"][key] = {"choice": ans, "trained_left": item["trained_left"], "at": de.stamp()}
+        dp._write(pair_dir(root, a, b) / "vote.json", state)
+        asked += 1
+    out(f"{len(state['answers'])} of {len(items)} answered.")
+    return len(state["answers"])
+
+
+def score_pair(items: list[dict], root: pathlib.Path, a: str, b: str, opus_pick=None) -> dict:
+    """Wins for `a`, losses, ties, the Wilson 95% interval of a's wins over decided pairs. `opus_pick(item)` (optional) returns 0 when Opus 5.5
+    consistently picked a, 1 for b, None when it was not judged or its orders disagreed; the agreement is a count only."""
+    from sim.evaluate_safety import wilson
+    state = pair_votes(root, a, b)
+    mine = [(i, state["answers"][de.vote_key(i)]) for i in items if de.vote_key(i) in state["answers"]]
+    results = [de.outcome(i, ans) for i, ans in mine]
+    wins, ties = results.count("won"), results.count("tie")
+    decided = len(mine) - ties
+    res = {"a": a, "b": b, "answered": len(mine), "of": len(items), "wins": wins, "losses": decided - wins, "ties": ties, "decided": decided,
+           "ci95": [round(x, 4) for x in wilson(wins, decided)] if decided else None,
+           "plan_changed_after_voting": de.plan_changed(items, state), "gates_anything": False}
+    if opus_pick is not None:
+        both = [(r, opus_pick(i)) for (i, _), r in zip(mine, results) if r != "tie"]
+        both = [(r, o) for r, o in both if o is not None]
+        res["opus"] = {"compared": len(both), "agree": sum((r == "won") == (o == 0) for r, o in both)}
+    return res
+
+
+def pair_line(res: dict) -> str:
+    ci = "n/a" if not res["ci95"] else f"{res['ci95'][0]:.0%} to {res['ci95'][1]:.0%}"
+    line = (f"{res['a']} against {res['b']}, your blind votes: {res['wins']} wins, {res['losses']} losses, {res['ties']} ties "
+            f"({res['answered']} of {res['of']} answered); {res['a']}'s share of decided pairs {res['wins']} of {res['decided']}, Wilson 95% {ci}. "
+            "Reported only; it gates nothing (D-139).")
+    if "opus" in res:
+        line += f" Opus agrees with you on {res['opus']['agree']} of {res['opus']['compared']} decided pairs it judged consistently."
+    return line
+
+
+def opus_pick_for(root: pathlib.Path, a: str, b: str):
+    """Opus's cached verdict on a pair of the tourney, when one writer is its focus (S2e1) and the judge has run; else None (no call is made)."""
+    from sim import writer_tourney as wt
+    if wt.FOCUS not in (a, b):
+        return None
+    try:
+        _, _, system = wt.need(root)
+    except SystemExit:
+        return None
+    directory = wt.judge_directory(root, system, "opus")
+    other = b if a == wt.FOCUS else a
+
+    def pick(item):
+        lines = {a: item["left"] if item["trained_left"] else item["right"], b: item["right"] if item["trained_left"] else item["left"]}
+        got = wt.consistent_pick(directory, {"mine": lines[wt.FOCUS], "theirs": lines[other]})
+        return None if got is None else (got if a == wt.FOCUS else 1 - got)  # 0 means a was picked
+
+    return pick
+
+
 # --- command line --------------------------------------------------------------------------------------------------------
 
 def default_writers(root: pathlib.Path) -> list[str]:
@@ -632,9 +757,11 @@ def main(argv=None, root: pathlib.Path | None = None, export_dir: pathlib.Path |
     ap.add_argument("--writer", help="write: the Ollama model name")
     ap.add_argument("--writers", nargs="+", help="metrics: labels or Ollama names (default: every known writer with bits)")
     ap.add_argument("--s2", help="plan, vote, score: the S2 writer (label or name), default S2e1")
+    ap.add_argument("--a", help="plan, vote, score: with --b, an informal blind vote between two writers instead (D-139), e.g. --a B --b S2e1 --n 10")
+    ap.add_argument("--b")
     ap.add_argument("--wins", type=int)
     ap.add_argument("--limit", type=int)
-    ap.add_argument("--n", type=int, help="write: stop after this many new bits")
+    ap.add_argument("--n", type=int, help="write: stop after this many new bits; plan, vote, score with --a/--b: pairs (default 10)")
     ap.add_argument("--record", action="store_true")
     ap.add_argument("--no-judge", action="store_true", help="metrics: make no judge call and report no connected rate")
     ap.add_argument("--yes", action="store_true", help="metrics: do not ask before the judge calls")
@@ -664,6 +791,23 @@ def main(argv=None, root: pathlib.Path | None = None, export_dir: pathlib.Path |
             raise SystemExit("stopped; finished bits are saved, rerun to resume")
         return
     prompts = guard(root, export_dir)
+    if (a.a or a.b) and not (a.a and a.b and a.sub in ("plan", "vote", "score")):
+        raise SystemExit("--a and --b go together, with plan, vote or score")
+    if a.a and a.b:
+        la, lb = label_of(writer_of(a.a)), label_of(writer_of(a.b))
+        items = plan_pair(prompts, root, la, lb, a.n or PAIR_N)
+        if a.sub == "plan":
+            print(f"{len(items)} of {a.n or PAIR_N} pairs ready: {la} against {lb}")
+        elif a.sub == "vote":
+            try:
+                vote_pair(items, root, la, lb, limit=a.limit, read=read)
+            except (KeyboardInterrupt, EOFError):
+                print("\nstopped; every answer so far is saved.")
+        else:
+            print(pair_line(score_pair(items, root, la, lb, opus_pick_for(root, la, lb))))
+        return
+    if a.sub in ("plan", "bar", "vote", "score"):
+        print(UNUSED, file=sys.stderr)
     if a.sub == "metrics":
         labels = [label_of(writer_of(x)) for x in (a.writers or default_writers(root))]
         if not labels:

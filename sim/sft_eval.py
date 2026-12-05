@@ -12,7 +12,11 @@ Usage (laptop; one writer served at a time, as in Exp 38; A's and B's eval bits 
     python -m sim.sft_eval judge --model opus --env-file backend/.env   # reported only; also --model haiku (circular for S and B)
     python -m sim.sft_eval score --record           # -> reports/metrics/sft_eval.json
 
-Votes: only the 30 eval prompts Exp 38 did not vote on, so no pair repeats a bit the user has already judged. Dealt to S against
+D-139 (2026-12-04): the votes are DROPPED. `plan`, `bar` and `vote` still run but nothing uses them; `score` works with no votes (judge-only mode:
+Opus and Haiku on S vs A and B vs S, the votes marked "dropped, D-139, N answered") and the 4 answered votes stay in the file, not analysed.
+What the user runs now: `judge --model opus` (about $2), then `score --record`.
+
+Votes (unused since D-139): only the 30 eval prompts Exp 38 did not vote on, so no pair repeats a bit the user has already judged. Dealt to S against
 A and B against S in PATTERN, sides seeded, ties allowed, no skip, each answer stamped; the first vote freezes the plan (Exp 38's
 rule). A comparison passes when the first writer wins at least the bar of its 15. Judges: Opus and Haiku on both comparisons over
 all 60 prompts in both orders, with Exp 38's teach pairs (their answers are cached next to Exp 38's under new keys).
@@ -150,16 +154,23 @@ def params(root: pathlib.Path | None = None) -> dict:
 
 
 def score(root: pathlib.Path | None = None) -> dict:
+    """Judge-only unless all 30 votes and the bar exist (D-139 dropped the votes): then the votes' tally is reported as before."""
     root = root or dp.DATA
     prompts = de.load_prompts(root)
     bar, state = read_bar(root), read_votes(root)
-    items = plan(prompts, root)
+    answered = len(state["answers"])
+    complete = answered >= 2 * N_VOTE and bar is not None
+    try:
+        items = plan(prompts, root)
+    except SystemExit:  # Exp 38 has no frozen plan: nothing to vote on, and judge-only mode does not need one
+        items = []
     _, _, pairs = dp.need_pairs(root)
-    votes = tally(items, state, bar) if items else None
+    votes = tally(items, state, bar) if items and complete else None
     s_only = {"S": WRITERS["S"]}
-    return {"status": "pending" if len(state["answers"]) < 2 * N_VOTE or bar is None else "done", "bar": bar,
-            "plan_changed_after_voting": de.plan_changed(items, state), "proposed_wins": PROPOSED_WINS,
-            "votes": votes, "verdict": verdict(votes),
+    return {"status": "done" if complete and votes else "judge-only", "bar": bar,
+            "votes_status": {"state": "reported" if votes else "dropped, D-139", "answered": answered, "of": 2 * N_VOTE},
+            "plan_changed_after_voting": de.plan_changed(items, state) if items else False, "proposed_wins": PROPOSED_WINS,
+            "votes": votes, "verdict": verdict(votes) if votes else "votes dropped (D-139); the judges are reported only",
             "latency": de.latency(prompts, root, s_only), "safety": de.safety_rates(prompts, root, s_only),
             "judges": {w: de.judge_tally(pairs, prompts, root, w, WRITERS, JUDGED) for w in ("opus", "haiku")},
             "judge_coverage": {w: de.judge_coverage(pairs, prompts, root, w, WRITERS, JUDGED) for w in ("opus", "haiku")},
@@ -179,6 +190,9 @@ def stored() -> dict | None:
 def table(res: dict) -> str:
     rows = ["| Check | Result | Bar |", "|---|---|---|"]
     bar = res["bar"]["wins"] if res["bar"] else None
+    vs = res.get("votes_status")
+    if vs and vs["state"] != "reported":
+        rows.append(f"| Your blind votes | {vs['state']}, {vs['answered']} answered of {vs['of']}, not analysed | none: reported results only |")
     for v in (res["votes"] or {}).values():
         rows.append(f"| {v['first']} against {v['second']}, your blind votes | {v['wins']} wins, {v['losses']} losses, {v['ties']} ties "
                     f"({v['answered']} of {v['of']} answered); longer bit {v['first']} won {v['first_longer_won']} of {v['first_longer_decided']} | "

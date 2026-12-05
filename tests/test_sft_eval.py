@@ -144,9 +144,31 @@ def test_the_judges_ask_both_comparisons_in_both_orders_under_keys_apart_from_ex
     assert se.params(root)["judge_calls"]["opus"] == n
 
 
-def test_score_reports_s_only_for_latency_and_safety_and_stays_pending_without_votes(root, prompts, monkeypatch):
+def test_score_reports_s_only_for_latency_and_safety_and_is_judge_only_without_votes(root, prompts, monkeypatch):
     monkeypatch.setattr(dp, "need_pairs", lambda r: (None, None, teach_pairs()))
     res = se.score(root)
-    assert res["status"] == "pending" and res["verdict"] == "pending"
+    assert res["status"] == "judge-only" and res["votes"] is None and "dropped (D-139)" in res["verdict"]
     assert set(res["latency"]["writers"]) == {"S"} and set(res["safety"]) == {"S"}
-    assert "| Status | pending |" in se.table(res)
+    assert "| Status | judge-only |" in se.table(res)
+
+
+def test_judge_only_score_reads_the_judges_marks_the_votes_dropped_with_the_answered_count_and_does_not_fail(root, prompts, monkeypatch):
+    pairs = teach_pairs()
+    monkeypatch.setattr(dp, "need_pairs", lambda r: (None, None, pairs))
+    for which in ("opus", "haiku"):
+        de.judge_all(FakeJudge(), pairs, prompts, root, which, out=lambda *_: None, writers=se.WRITERS, judged=se.JUDGED)
+    state = {"seed": se.VOTE_SEED, "answers": {f"k{i}": {"choice": "1", "trained_left": True, "at": "t"} for i in range(4)}}  # 4 answered, as in D-139
+    dp._write(se.vote_path(root), state)
+    res = se.score(root)
+    assert res["votes_status"] == {"state": "dropped, D-139", "answered": 4, "of": 30} and res["votes"] is None
+    assert res["judges"]["opus"]["SA"]["first_wins"] == res["judges"]["haiku"]["BS"]["first_wins"] == len(prompts)
+    t = se.table(res)
+    assert "dropped, D-139, 4 answered of 30, not analysed" in t and "opus judge, S over A" in t and "haiku judge, B over S" in t
+    assert se.read_votes(root) == state  # the 4 answers stay in the file, untouched
+
+
+def test_judge_only_score_needs_no_frozen_exp_38_plan(tmp_path, prompts, monkeypatch):
+    fill(tmp_path, prompts)  # no freeze_exp38: the plan would stop, judge-only must not
+    monkeypatch.setattr(dp, "need_pairs", lambda r: (None, None, teach_pairs()))
+    res = se.score(tmp_path)
+    assert res["status"] == "judge-only" and res["votes_status"]["answered"] == 0

@@ -507,6 +507,27 @@ def test_the_writer_list_is_open_any_subset_and_any_name(root, prompts, export_d
         se.main(["metrics", "--no-judge"], root=bare, export_dir=export_dir)
 
 
+def test_the_bench_covers_every_writer_with_bits_incl_b_c_and_s2e1d_and_a_missing_one_is_left_out(root, prompts, export_dir, capsys):
+    """D-139: B and C join the known writers; S2e1D is allowed to be missing; the paired intervals stay against A."""
+    assert list(se.WRITERS) == ["A", "B", "C", "S", "S2", "S2e1", "S2e2", "S2e3", "S2e4", "S2e1D", "S2e1D2"]
+    for lb in ("A", "B", "C", "S2e1"):
+        put(root, prompts, se.WRITERS[lb], lambda i, lb=lb: f"{lb}{i % 7} opener {i}")
+    assert se.default_writers(root) == ["A", "B", "C", "S2e1"]
+    res = se.compute(root, prompts, se.default_writers(root), judge=False, n_boot=N_BOOT)
+    assert set(res["writers"]) == {"A", "B", "C", "S2e1"} and set(res["paired_vs_A"]) == {"B", "C", "S2e1"}
+    assert res["paired_vs_A"]["B"]["prompts"] == 60 and "S2e1D" not in res["writers"]
+    se.main(["metrics", "--no-judge"], root=root, export_dir=export_dir)
+    out = capsys.readouterr().out
+    assert all(f"| {lb} |" in out for lb in ("A", "B", "C", "S2e1")) and "| B | " in out.split("Minus A")[1]
+
+
+def test_the_vote_commands_still_run_but_say_they_are_unused(root, prompts, export_dir, capsys):
+    se.main(["plan"], root=root, export_dir=export_dir)
+    assert "D-139" in capsys.readouterr().err
+    with pytest.raises(SystemExit, match="bar"):
+        se.main(["vote"], root=root, export_dir=export_dir)
+
+
 # --- the epoch curve and the one-epoch rule (user, 2026-12-02) -------------------------------------------------------------
 
 def test_the_measured_eval_loss_is_lowest_at_epoch_1_and_rises_after():

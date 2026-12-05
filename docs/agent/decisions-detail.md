@@ -2278,3 +2278,52 @@ Each of D-126, D-132 and D-134 got a one-line pointer addendum to this entry. No
 - **Length (follow-up, same day, the user's request, no new calls).** The judge favours length: over all opponents, each doubling of S2e1's words multiplies its odds by 3.0 (slope 1.10, bootstrap 0.43 to 1.88). B (110 words per thread), S2e1D (120) and S2e1D2 (114) write longer than S2e1 (83). Model: logit(S2e1 wins) = opponent intercept + one shared slope x log2(S2e1 words / opponent words); the win rate at equal length is the intercept's, intervals from 2,000 resamples of pairs within each opponent (`writer_tourney.length_adjusted`, tested on synthetic pure-length and pure-quality data). At equal length: B 21% (9 to 35), S2e1D 10% (0 to 24), S2e1D2 12% (3 to 25); the ties stay ties (41% to 51%). Model-free check, pairs within 1.2x of each other's length: S2e1 wins 1 of 13 against B, 1 of 9 against S2e1D, 1 of 15 against S2e1D2. **So length does not explain these wins.** Caveat: S2e1 is the longer thread in only 2 of 46 (S2e1D) and 3 of 50 (S2e1D2) pairs, so their equal-length numbers lean on the shared slope.
 - **Code metrics (`s2_eval metrics --record`), safe threads / opener repeat / words per line:** S2e1 89% / 37% / 16.7; A 88% / 29% / 17.6; B 76% / 45% / 22.0; C 85% / 8% / 16.9; S2e1D 73% / 67% / 23.9; S2e1D2 81% / 40% / 22.7. S2e1 minus A on opener repeats is +8 points (interval -10 to +26), so **D-132's repeats bar is not met** (the pre-registered claim "S2e1 repeats less than A" was wrong; recorded as an outcome in `decisions-model.ipynb`).
 - **Reading.** Claude's taste ranks B and the DPO writers above S2e1 by a wide margin, and that is not length. But B and S2e1D were both trained toward Haiku's picks, and Opus agrees with Haiku on 78%, so part of this is one Claude family agreeing with itself; and this judge matched the user on only 47%. The DPO writers pay for it in safety (S2e1D 16 points below S2e1). The demo writer stays the user's call (D-139).
+
+**Addendum (2026-12-05): D-141 reverses the "no Bradley-Terry or Elo" bullet above.** Exp 50 plays a round robin among eight writers and fits a Bradley-Terry strength for each. Nothing above was rewritten; see [D-141](#d-141).
+
+## <a id="d-141"></a>D-141 · 2026-12-05 — Round-robin Bradley-Terry ranking of 8 writers (Exp 50) (user)
+Decided by the user, 2026-12-05. Branch `feat/writer-elo`, stacked on `feat/writer-tourney` (PR #111). D-140 exists on an unmerged branch; D-141 is the next free number here, and `tests/test_docs.py` allows the gap.
+
+**Why.** Exp 49 was a star: S2e1 played every writer, so the others never met and no order among them exists. Its result (Opus prefers B and both DPO writers to S2e1, also at equal length; S2e1 ties A, C, S, S2, S2e4) says nothing about, say, B against S2e1D2. The user wants one ranking of all writers, so a strength per writer is fitted from a round robin.
+
+**What it reverses in D-139.** D-139's bullet "No Bradley-Terry or Elo" gave the reason: with S2e1 in every pair a fitted strength would only rescale each pairwise rate, and the order between opponents would rest on an unmeasured transitivity. A round robin removes that reason: opponents meet, and the fit's transitivity is checked below. D-139 is not rewritten; it carries a one-line pointer to this entry.
+
+**Design (fixed before any new call).**
+- **Writers (8):** A, B, C, S, S2, S2e1, S2e4, S2e1D2. S2e1D is dropped: it is the least safe (73% safe threads) and repeats its openers most (67%), and D-137's epoch-2 sibling S2e1D2 stays as the DPO representative.
+- **Pairings:** all 28. The 7 with S2e1 reuse Exp 49's cached Opus answers on all their prompts: the pair dict is `{"mine": S2e1's first clean thread, "theirs": the opponent's}` exactly as Exp 49 built it, so the cache key (a hash of the two threads, per order) hits and no new call is made. The 21 others use 30 prompts each: from S2's 60 eval prompts, the ones where both writers have a first clean thread (`s2_eval.first_thread`), shuffled with `random.Random(f"elo-v1-{x}-{y}")`, first 30; skipped counts are recorded. In a new pairing the writer earlier in the order A, B, C, S, S2, S2e1, S2e4, S2e1D2 is "mine".
+- **Judge:** Exp 49's, call for call: same judge directory, same `judge_user`, both orders, same `judge_fill` (4 workers at most, first call alone). A pair counts only when both orders agree.
+- **Fit:** logit P(i beats j) = theta_i - theta_j + beta * log2(words_i / words_j), theta_S2e1 = 0 (the anchor). One shared length slope: the length bias belongs to the judge, as in Exp 49's follow-up (about x3 odds per doubling). Newton fit with a small ridge (`writer_tourney.fit_logit`). Also fitted without the length term. Reported on the Elo scale (400 / ln 10 times theta, S2e1 = 0) with 95% bootstrap intervals (2,000 draws, seed 50, pairs resampled within each pairing), the chance each writer beats S2e1 at equal length, the ranking by point estimate, and per-pairing raw counts with Wilson 95% intervals.
+- **Transitivity check:** per pairing, the fitted probability against the observed rate; the record carries the fit's deviance (against the coin-flip deviance) and how many pairings have an observed rate outside the Wilson 95% interval around their fitted probability.
+- **Why Bradley-Terry and not sequential Elo:** sequential Elo updates after each game, so the strengths depend on the order the games are played in. Bradley-Terry fits all results at once and has no order.
+- **Record:** `reports/metrics/writer_elo.json` through `sim.cache.run_or_load` (params pin the prompts, per-pairing pair hashes, the judge digest and a digest of the cached answers). Numbers only, no bit text.
+
+**Options considered (cost from Exp 37's $0.0076 per Opus call).**
+
+| Option | New calls | Cost | Why not |
+|---|---|---|---|
+| All 9 writers (keep S2e1D), all usable prompts per new pairing | about 3,300 | about $25 | most expensive; S2e1D is the least safe writer and repeats openers most |
+| 8 writers, all usable prompts per new pairing | about 2,450 | about $18.5 | intervals only about 1.4 times narrower than at 30 for twice the price |
+| **8 writers, 30 prompts per new pairing (chosen, the user's choice)** | **1,260** | **about $9.5** | intervals are wide, see below |
+
+`judge` without `--yes` prints calls and cost per pairing and spends nothing.
+
+**Measure before cut.** No gate: every number is reported, none selects or rejects a writer. The prize is a ranking the user asked for, so none needs a ceiling. Interval width, before running: at about 25 consistent pairs a pairing's win rate has a Wilson 95% half-width of about 19 points; the fit pools pairings through shared strengths, so a writer's interval is narrower than any one pairing's, but a gap of under about 100 Elo points should be read as a tie. **Judgment calls, not measured:** 30 prompts per pairing, dropping S2e1D, the shared length slope.
+
+**What is made up.** Nothing from `audience.yaml`: these are eval-prompt bits.
+
+**Caveats (also in the record).**
+1. The judge failed the user-taste gate (Opus 47% on the user's pairs, Exp 37): this ranks by Claude's taste, not the user's.
+2. Opus and Haiku agree on 78%, and B and the DPO writers were trained toward Haiku's picks, so part of a lead for them may be one Claude family agreeing with itself.
+3. 30 prompts per new pairing: wide intervals.
+4. One length slope for all writers assumes the length bias is the judge's, not the writers'.
+5. One draw of 60 prompts, one thread per bit.
+6. Reported only: the demo writer is the user's call.
+
+**Commands (laptop):** `python -m sim.writer_elo judge --env-file $ENV` (estimate), the same with `--yes`, then `score --record`, then re-run the Exp 50 notebook cells. Rows 59 and 60 of `explorer/README.md`.
+
+**Result (2026-12-05): two tiers. S2e1D2 and B sit far above the other six, which are within about 70 Elo of each other.** 1,260 new Opus calls, all answered; 894 consistent pairs over 28 pairings. Elo with the length term, S2e1 = 0 (95% bootstrap): S2e1D2 +322 (+246 to +414), B +282 (+213 to +366), S2 +67 (+7 to +128), S2e4 +46 (-12 to +102), A +36 (-23 to +96), C +34 (-27 to +94), S +13 (-45 to +76), S2e1 0. P(beats S2e1 at equal length): S2e1D2 86%, B 84%, the rest 52% to 59%.
+- **Top tier:** S2e1D2 and B tie head to head (12 to 12, 6 inconsistent); their ranges overlap. Each beats every middle writer in 78% to 93% of consistent pairs.
+- **Middle tier:** every range but S2's crosses 0; S2's low end is +7, so S2 over S2e1 is barely outside a tie. The order inside the tier (S2, S2e4, A, C, S, S2e1) is not settled at 30 prompts.
+- **Length:** slope 0.85 per doubling (0.39 to 1.37). Without the length term the order is identical and the top two rise about 50 to 60 points.
+- **Fit:** deviance 998.8 against 1,239.4 for a coin flip; 0 of 28 pairings have an observed rate outside the Wilson 95% interval around the fitted one, so one strength per writer describes Opus's picks (no sign of intransitivity at this size).
+- **Reading.** By Claude's taste the DPO and Haiku-preference training (S2e1D2, B) is what separates writers; varied SFT data (S2 family) and base A are indistinguishable. Same caveats as D-139: Opus matched the user on 47%, and both top writers were trained toward Haiku's picks, which Opus agrees with on 78%. Safety from Exp 49's code metrics: S2e1D2 81% safe threads, B 76%, S2e1 89%. The demo writer is the user's call.

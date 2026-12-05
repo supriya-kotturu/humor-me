@@ -1,9 +1,10 @@
 """Rebuild the director from session logs: replay every finished bit of live shows, in order, through the same
-`update` calls the show made. Reward is recomputed from the reaction rows, never read from `bit_end.reward`.
+`update` calls the show made. Reward is recomputed from the log, never read from `bit_end.reward`: the bit's `bit_label` row when it has one (D-136),
+else the v1 mean of its reaction rows (a log from before the bit rating).
 A reaction row counts toward the reward whenever it is in the log, so the live loop must not write reaction rows
 for a window that has closed."""
 from app.pauses import paused_jokes
-from app.reward import reward_v1
+from app.reward import reward_v1, reward_v2
 from sim.env import AudienceEnv, Context
 from sim.policies import EpsilonSoft, LinUCB, prior_means
 
@@ -27,6 +28,17 @@ def joke_levels(rows: list[dict], bit: int, keep_paused: bool = False) -> list[i
     return out
 
 
+def bit_reward(rows: list[dict], bit: int, line_reward=reward_v1) -> float | None:
+    """The reward of one bit, the single place live and replay agree on (D-136). A bit with any `bit_label` row is
+    rated: the last button row wins, else the last row of any source (as `joke_levels`), and a null timeout is no reward
+    with no fallback to the line mean. A bit with none is an old log: `line_reward` on its line levels."""
+    labels = [r for r in rows if r["event"] == "bit_label" and r["bit"] == bit]
+    if not labels:
+        return line_reward(joke_levels(rows, bit))
+    buttons = [r for r in labels if r["source"] == "button"]
+    return reward_v2((buttons or labels)[-1]["level"])
+
+
 def finished_bits(sessions: list[list[dict]], room: str = "live", reward_fn=reward_v1) -> list[dict]:
     """Every bit with a `bit_end` row, from shows of `room`, shows ordered by `show_start.at`.
     Each item: obs (raw, context as a dict), mode (name), last_reward (recomputed), reward (None = no update)."""
@@ -43,9 +55,9 @@ def finished_bits(sessions: list[list[dict]], room: str = "live", reward_fn=rewa
         for end in (r for r in rows if r["event"] == "bit_end"):
             bit = end["bit"]
             d = decisions[bit]
-            previous = reward_fn(joke_levels(rows, bit - 1)) if bit - 1 in decisions else None
+            previous = bit_reward(rows, bit - 1, reward_fn) if bit - 1 in decisions else None
             out.append({"session": end["session"], "bit": bit, "obs": d["obs"], "mode": d["action"],
-                        "last_reward": previous, "reward": reward_fn(joke_levels(rows, bit))})
+                        "last_reward": previous, "reward": bit_reward(rows, bit, reward_fn)})
     return out
 
 

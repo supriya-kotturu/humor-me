@@ -5,8 +5,7 @@ import dataclasses
 import os
 from dataclasses import dataclass
 
-from app.director import joke_levels
-from app.reward import reward_v1
+from app.director import bit_reward, joke_levels
 from app.safety import STANDARD_AGES
 
 
@@ -58,7 +57,7 @@ def _candidates(sessions: list[list[dict]], min_labels: int) -> list[tuple[float
         for end in (r for r in rows if r["event"] == "bit_end"):
             bit = end["bit"]
             levels = joke_levels(rows, bit)
-            reward = reward_v1(levels)
+            reward = bit_reward(rows, bit)
             if bit not in actions or reward is None or sum(lv is not None for lv in levels) < min_labels:
                 continue
             # joke_levels has one level per joke that has a reaction row, in joke order

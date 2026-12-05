@@ -65,7 +65,8 @@ only during a reaction window and never while typing in a form. Use `event.code`
 
 ### Reward
 
-- `reward_v1(levels)`: per bit, mean of the non-null levels ÷ 3. With fewer than 3 labels out of 5 it returns `None`, and the director does not update.
+- **D-136 (current):** `reward_v2(level)`: the operator's one rating of the whole bit (`bit_label` row, same keys), ÷ 3, asked after the last line; `None` when the timeout ran out, and then the director does not update. Replay (`app.director.bit_reward`) takes the `bit_label` when the log has one and `reward_v1` otherwise.
+- `reward_v1(levels)` (logs before D-136, and the mid-bit guess): per bit, mean of the non-null levels ÷ 3. With fewer than 3 labels out of 5 it returns `None`, and the director does not update.
 - A joke whose playback overlapped a pause counts as a null label (D-92): `app.pauses.overlaps(audio_start_at, audio_end_at, pauses)` decides, in the live loop and in replay alike. The show holds while paused (no line starts, the reaction window and the hold freeze), so only a line that was playing is hit. The `reaction` row keeps the pressed level; only the reward ignores it.
 - A "laugh" in any reported rate is level ≥ 2.
 - Labels are the record. Reward is always derived from them and never stored as the source of truth.

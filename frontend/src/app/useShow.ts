@@ -17,7 +17,8 @@ export type Lyrics = { prev: string; current: string; next: string | null; sourc
 const NO_LYRICS: Lyrics = { prev: "", current: "", next: null, source: "generated" };
 const SOURCES: LineSource[] = ["generated", "bridge", "bank", "cached"];
 
-export type ReactionWindow = { bit: number; joke: number };
+// joke is null for the whole-bit rating asked after a bit's last line (D-136).
+export type ReactionWindow = { bit: number; joke: number | null };
 
 export type ShowSetup = {
   venue: string;
@@ -46,6 +47,7 @@ export function useShow() {
   const [pressed, setPressed] = useState<ReactionKey | null>(null);
   const [flash, setFlash] = useState<ReactionKey | null>(null);
   const [notice, setNotice] = useState("");
+  const [writer, setWriter] = useState("");
   const [endStatus, setEndStatus] = useState<EndStatus | null>(null);
   const [rating, setRating] = useState<RatingState | null>(null);
   const [paused, setPaused] = useState(false);
@@ -109,6 +111,7 @@ export function useShow() {
       setAnalyser(node);
       setLyrics(NO_LYRICS);
       setNotice("");
+      setWriter("");
       setEndStatus(null);
       setRating(null);
       setFlash(null);
@@ -176,14 +179,16 @@ export function useShow() {
             setLyrics((old) => ({ prev: old.current, current: msg.text, next, source }));
             setNotice("");
             setState("speaking");
-          } else if (msg.type === "reaction_window") {
+          } else if (msg.type === "reaction_window" || msg.type === "bit_window") {
             if (msg.state === "open") {
-              windowRef.current = { bit: msg.bit, joke: msg.joke };
+              windowRef.current = { bit: msg.bit, joke: msg.type === "bit_window" ? null : msg.joke };
               setReactionWindow(windowRef.current);
               setPressed(null);
             } else {
               closeWindow();
             }
+          } else if (msg.type === "writer") {
+            setWriter(msg.model);
           } else if (msg.type === "sim_reaction") {
             setFlash(msg.key);
             if (flashTimer.current) clearTimeout(flashTimer.current);
@@ -291,7 +296,13 @@ export function useShow() {
     const open = windowRef.current;
     const socket = socketRef.current;
     if (roomRef.current !== "live" || !open || socket?.readyState !== WebSocket.OPEN) return false;
-    socket.send(JSON.stringify({ type: "reaction", bit: open.bit, joke: open.joke, key }));
+    socket.send(
+      JSON.stringify(
+        open.joke === null
+          ? { type: "bit_label", bit: open.bit, key }
+          : { type: "reaction", bit: open.bit, joke: open.joke, key },
+      ),
+    );
     setPressed(key);
     return true;
   }, []);
@@ -309,6 +320,6 @@ export function useShow() {
 
   return {
     state, lyrics, analyser, start, room, reactionWindow, pressed, flash, notice, endStatus, rating, rate, react,
-    paused, togglePause,
+    paused, togglePause, writer,
   };
 }

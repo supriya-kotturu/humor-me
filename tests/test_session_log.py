@@ -31,6 +31,7 @@ VALID = {
     "cache": dict(bits=[dict(session="s0", bit=1, mode="cynic", reward=0.7, source_age="mixed",
                              lines=[dict(joke=0, text="A line.", verdict="pass", reason="rules: ok")])]),
     "reaction": dict(bit=0, joke=0, source="button", level=2, key="K", latency_s=0.4),
+    "bit_label": dict(bit=0, source="button", level=3, key="W", latency_s=2.0),
     "gap": dict(bit=0, joke=0, planned_hold_s=1.5, actual_gap_s=1.6),
     "bit_end": dict(bit=0, n_labels=5, reward_version=1, reward=0.5),
     "pause": dict(paused_at=1700000000.5),
@@ -111,11 +112,25 @@ def test_null_is_allowed_where_the_plan_says_null(tmp_path):
     ("reaction", {"level": 3, "key": "D"}),
     ("reaction", {"level": 2, "key": "Q"}),
     ("reaction", {"level": 2, "key": None}),  # a button press with no key is a timeout
+    ("bit_label", {"source": "mic"}),
+    ("bit_label", {"level": 4, "key": None}),
+    ("bit_label", {"level": 3, "key": "D"}),
+    ("bit_label", {"level": 2, "key": None}),
+    ("show_start", {"audience": "crowd"}),
+    ("bit_end", {"reward_from": "vibes"}),
     ("show_end", {"status": "crashed"}),
 ])
 def test_values_outside_the_schema_are_rejected(tmp_path, event, change):
     with pytest.raises(ValueError):
         SessionLog(tmp_path).write(event, **{**VALID[event], **change})
+
+
+def test_a_bit_label_timeout_is_a_null_level_and_the_audience_tag_is_optional(tmp_path):
+    log = SessionLog(tmp_path)
+    log.write("bit_label", **{**VALID["bit_label"], "level": None, "key": None, "latency_s": 10.0})
+    log.write("show_start", **{**VALID["show_start"], "audience": "room"})
+    log.write("show_start", **VALID["show_start"])  # a log from before the tag
+    assert [r.get("audience") for r in read_session(log.path)[1:]] == ["room", None]
 
 
 def _two_rows(tmp_path):

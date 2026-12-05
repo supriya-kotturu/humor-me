@@ -76,11 +76,11 @@ class Raises:
 
 
 class Scripted:
-    """A RewardSource that answers from a list of levels, cycling."""
+    """A RewardSource that answers from a list of levels, cycling, and rates every bit `rating` (None = timeout)."""
     source = "button"
 
-    def __init__(self, levels):
-        self.levels, self.n = levels, 0
+    def __init__(self, levels, rating=3):
+        self.levels, self.n, self.rating = levels, 0, rating
 
     def begin_bit(self, action):
         pass
@@ -93,6 +93,13 @@ class Scripted:
 
     async def hold(self, bit, joke, seconds, clock):
         await clock.sleep(seconds)
+        return None
+
+    async def bit_label(self, bit, timeout):
+        key = {3: "W", 2: "K", 1: "Space", 0: "D"}.get(self.rating)
+        return self.rating, key, 0.4 if self.rating is not None else timeout
+
+    async def bit_hold(self, bit, seconds, clock):
         return None
 
 
@@ -186,7 +193,7 @@ def test_replay_reproduces_every_greedy_mode_and_the_online_matrices(tmp_path):
         rows, _ = go(tmp_path, online, source=SimRoom(CTX, 100 + s), seed=s, explore_seed=7)
         shows.append(rows)
     rewards = {b["reward"] for b in finished_bits(shows, room="sim")}
-    assert len(rewards) > 3  # rewards come from the room's reactions, not a constant
+    assert len(rewards) >= 3  # the sim room's bit rating is a rounded level (D-136), so at most 4 values, not a constant
     assert online.explored >= 1  # the replay covers picks that differ from the greedy mode
     decisions = {(r["session"], r["bit"]): r for rows in shows for r in rows if r["event"] == "bit_decision"}
     rebuilt = director()
@@ -209,7 +216,8 @@ def test_loop_laughs_equal_a_direct_env_run(tmp_path):
         while not done:
             a = d.act(obs)
             nxt, r, done, info = env.step(a)
-            d.update(obs, a, r)
+            levels = info["levels"]
+            d.update(obs, a, int(sum(levels) / len(levels) + 0.5) / 3)  # the sim room's bit rating (D-136)
             obs, direct = nxt, direct + sum(info["levels"])
         rows, _ = go(tmp_path, director(seed=seed + 50), ctx=ctx, source=SimRoom(ctx, seed), seed=seed)
         assert sum(r["level"] for r in rows if r["event"] == "reaction") == direct
@@ -264,7 +272,7 @@ def test_a_crash_mid_show_leaves_a_readable_log_ending_in_aborted(tmp_path):
     assert kinds(rows).count("bit_end") == 2  # bit 2 was cut off
 
 
-def test_a_bit_with_under_three_labels_makes_no_update(tmp_path):
+def test_a_bit_not_rated_in_time_makes_no_update(tmp_path):
     class Spy(EpsilonSoft):
         updates = 0
 
@@ -272,11 +280,11 @@ def test_a_bit_with_under_three_labels_makes_no_update(tmp_path):
             Spy.updates += 1
             super().update(obs, action, reward)
     thin = Spy(LinUCB(prior_means(ENV, "uniform")), EPSILON, len(MODES), seed=1)
-    rows, _ = go(tmp_path, thin, room="live", source=Scripted([3, 3, None, None, None]))
+    rows, _ = go(tmp_path, thin, room="live", source=Scripted([3, 3, 3, 3, 3], rating=None))
     assert Spy.updates == 0 and same(thin, director())
     assert [r["reward"] for r in rows if r["event"] == "bit_end"] == [None] * 8
     enough = Spy(LinUCB(prior_means(ENV, "uniform")), EPSILON, len(MODES), seed=1)
-    go(tmp_path, enough, room="live", source=Scripted([3, 3, 3, None, None]))
+    go(tmp_path, enough, room="live", source=Scripted([3, None, None, None, None]))  # one line label is enough
     assert Spy.updates == 8 and not same(enough, director())
 
 

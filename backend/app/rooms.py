@@ -11,9 +11,13 @@ KEY_FOR_LEVEL = {level: key for key, level in KEY_LEVELS.items()}
 
 @dataclass(frozen=True)
 class ReactionConfig:
-    """Holds and timeout are judgment calls, not measured; a null level (timed out) holds 0 s."""
+    """Holds and timeouts are judgment calls, not measured; a null level (timed out) holds 0 s.
+    The bit rating (D-136) is asked once after the last line: it gets longer than a line's window because the operator
+    is weighing the whole bit, and a short hold to correct a mis-press. The timeout is the only way to skip it."""
     holds: dict = field(default_factory=lambda: {3: 2.5, 2: 1.5, 1: 1.0, 0: 0.3, None: 0.0})
     timeout_s: float = 6.0
+    bit_label_timeout_s: float = 10.0  # judgment call, not measured
+    bit_label_hold_s: float = 1.0  # judgment call, not measured
 
 
 class RealClock:
@@ -43,6 +47,14 @@ class SimRoom:
 
     async def hold(self, bit: int, joke: int, seconds: float, clock):
         await clock.sleep(seconds)
+        return None
+
+    async def bit_label(self, bit: int, timeout: float):
+        """No whole-bit judgement model (D-136): the rounded mean of the bit's line levels, half up."""
+        level = int(sum(self._levels) / len(self._levels) + 0.5)
+        return level, KEY_FOR_LEVEL[level], self.latency_s
+
+    async def bit_hold(self, bit: int, seconds: float, clock):
         return None
 
 

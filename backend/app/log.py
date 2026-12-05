@@ -31,6 +31,8 @@ EVENTS = {
     "bridge": ("bit", "text", "tts_seconds", "audio_start_at", "audio_end_at"),
     "cache": ("bits",),  # the cached bits the show could draw on, written right after show_start (D-91)
     "reaction": ("bit", "joke", "source", "level", "key", "latency_s"),
+    # The operator's one rating of the whole bit, asked after its last line (D-136); the training reward. Level null on timeout.
+    "bit_label": ("bit", "source", "level", "key", "latency_s"),
     "gap": ("bit", "joke", "planned_hold_s", "actual_gap_s"),
     "bit_end": ("bit", "n_labels", "reward_version", "reward"),
     "pause": ("paused_at",),  # the show clock (the same timebase as `audio_start_at`), written when the browser pauses
@@ -42,11 +44,15 @@ ENVELOPE = ("schema", "session", "at", "event")
 CHOICES = {
     ("show_start", "room"): ("live", "sim"),
     ("reaction", "source"): ("button", "detector", "sim"),
+    ("bit_label", "source"): ("button", "detector", "sim"),
     ("show_end", "status"): ("finished", "aborted"),
 }
 # Optional fields: checked only when present, so a log written before they existed stays valid.
 # show_start.pick_rule (D-129): which rule chose each bit's thread; absent in a log written before it, which is "uniform".
-OPTIONAL_CHOICES = {("bridge", "kind"): ("filler", "cached"), ("show_start", "pick_rule"): ("uniform", "distinct-v1")}
+# show_start.audience (D-136): who rates, "self" (the user judging alone) or "room"; absent before it. bit_end.reward_from
+# (D-136): "bit_label" for the bit rating, "line_mean" for the v1 mean (a log with no bit_label).
+OPTIONAL_CHOICES = {("bridge", "kind"): ("filler", "cached"), ("show_start", "pick_rule"): ("uniform", "distinct-v1"),
+                    ("show_start", "audience"): ("self", "room"), ("bit_end", "reward_from"): ("bit_label", "line_mean")}
 # Optional numbers of a `prep` row (null when the voice cannot split the render into queue and synthesis)
 PREP_OPTIONAL = ("bank_s", "other_s", "render_queue_s", "render_s")
 PREP_DURATIONS = ("generate_s", "safety_s", "render_wait_s", *PREP_OPTIONAL)
@@ -93,7 +99,7 @@ def validate(record: dict) -> None:
     event = record["event"]
     if not isinstance(event, str) or event not in EVENTS:
         raise ValueError(f"unknown event {event!r}")
-    if event in ("prep", "bridge", "cache", "pause", "resume", "prediction", "material", "tonight", "tonight_use") and record["schema"] < 2:
+    if event in ("prep", "bridge", "cache", "pause", "resume", "prediction", "material", "tonight", "tonight_use", "bit_label") and record["schema"] < 2:
         raise ValueError(f"a schema 1 log has no {event} event")
     _need_keys(event, record, EVENTS[event])
     for (name, field), allowed in CHOICES.items():
@@ -182,16 +188,16 @@ def validate(record: dict) -> None:
         lost = record.get("threads_lost", [])  # optional (D-110): absent in older logs
         if not isinstance(lost, list) or not all(isinstance(x, str) for x in lost):
             raise ValueError("candidates.threads_lost must be a list of strings")
-    if event == "reaction":
+    if event in ("reaction", "bit_label"):
         level, key = record["level"], record["key"]
         if level is not None and not (_is_int(level) and 0 <= level <= 3):
-            raise ValueError(f"reaction.level must be 0-3 or null, got {level!r}")
+            raise ValueError(f"{event}.level must be 0-3 or null, got {level!r}")
         if key is not None and key not in KEY_LEVELS:
-            raise ValueError(f"reaction.key must be one of {tuple(KEY_LEVELS)} or null, got {key!r}")
+            raise ValueError(f"{event}.key must be one of {tuple(KEY_LEVELS)} or null, got {key!r}")
         if key is not None and level != KEY_LEVELS[key]:
-            raise ValueError(f"reaction.key {key!r} means level {KEY_LEVELS[key]}, got {level!r}")
+            raise ValueError(f"{event}.key {key!r} means level {KEY_LEVELS[key]}, got {level!r}")
         if record["source"] == "button" and key is None and level is not None:
-            raise ValueError("a button reaction with no key is a timeout, so level must be null")
+            raise ValueError(f"a button {event} with no key is a timeout, so level must be null")
     if event in ("pause", "resume"):
         at = record["paused_at" if event == "pause" else "resumed_at"]
         if isinstance(at, bool) or not isinstance(at, (int, float)):

@@ -140,4 +140,5 @@ What we decided and why, one line each. Click an ID for the full record (options
 
 New decision: add its full entry to the detailed log with the next ID, then a row here in the same PR.
 A test fails if the two files' IDs don't match.
+| [D-136](agent/decisions-detail.md#d-136) | Dec 2 | You judge a bit by its whole arc, so the director now learns from one rating of the whole bit, pressed after its last line with the same keys. Line labels stay: they still guess the next mode mid-bit and are logged. A bit you do not rate before the timeout teaches the director nothing. Old logs keep their line-mean reward, and each show is tagged self or room. D-130 to D-134 are on other branches, so the numbers skip on purpose. Not an experiment; after your next shows we check which line formula predicts your rating best. |
 | [D-138](agent/decisions-detail.md#d-138) | Dec 4 | The audience should hear the jokes, not read them, but a professor wants synced-lyrics lines to debug. Lines are hidden by default; a debug toggle shows them, with filler and bank lines in another colour. |

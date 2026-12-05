@@ -64,7 +64,8 @@ Each session uses its own git worktree, and each PR targets `main` unless the us
 3. **One core identity.** A self-aware, slightly anxious robot. HumorGen personas are *modes*
    the identity draws on, not separate characters.
 4. **Can take a roast.** Roasts aimed at the bot get concede-and-escalate, never hostility.
-5. **Per-joke laugh signal is the training reward; episode rating is the reported outcome.**
+5. **The operator's rating of each whole bit is the training reward (D-136); the episode rating is the reported
+   outcome.** Per-line labels (and later laughter) are logged and feed the mid-bit next-mode guess, not the reward.
    Don't optimize raw laugh counts (gameable by joke spam, confounded by room size).
 6. **Log everything** needed to replay an episode (context, candidates, chosen joke, mode,
    timing, laugh features, ratings). Logged sessions are the primary dataset.

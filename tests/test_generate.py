@@ -24,7 +24,7 @@ from app.show import UniformSelector, run_show  # noqa: E402
 from app.tts import to_wav  # noqa: E402
 
 CTX = {"venue": "bar", "energy": "high", "age": "mixed"}
-FAST = ReactionConfig(holds={3: 0.01, 2: 0.01, 1: 0.01, 0: 0.01, None: 0.0}, timeout_s=0.5)
+FAST = ReactionConfig(holds={3: 0.01, 2: 0.01, 1: 0.01, 0: 0.01, None: 0.0}, timeout_s=0.5, bit_label_timeout_s=0.05, bit_label_hold_s=0.001)
 
 
 def reply(n_jokes=5, k=3, tag="x"):

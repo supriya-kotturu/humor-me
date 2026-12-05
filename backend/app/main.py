@@ -262,6 +262,9 @@ async def _show(ws: WebSocket, msg: dict, played: asyncio.Queue, live: types.Sim
         warm_s = await asyncio.to_thread(warm_up, generator)
         if warm_s is not None:
             log.info("writer %s loaded in %.1f s", generator.client.model, warm_s)
+        # The operator sees which model writes tonight's lines; a stack with no local model shows its generator id.
+        await ws.send_json({"type": "writer", "model": getattr(getattr(generator, "client", None), "model", None)
+                            or generator.generator_id})
         clock = live.clock = RealClock()
         show_log = live.log = SessionLog(sessions_dir)
         audio = await _open_recorder(ws, live, show_log) if msg["consent"] else None
@@ -277,7 +280,7 @@ async def _show(ws: WebSocket, msg: dict, played: asyncio.Queue, live: types.Sim
                            clock=clock, log=show_log, pauses=live.pauses, explore_seed=seed, operator=msg["operator"],
                            audio=audio, git_sha=sha, config=reaction_config, fallback=fallback,
                            bridge_lines=bridge_lines, cached=pool.bits, cache_info=pool,
-                           predict=predict_enabled(), pick_rule=pick_rule)
+                           predict=predict_enabled(), pick_rule=pick_rule, audience=msg["audience"])
         finally:
             live.running = False
         status = "finished"
@@ -335,6 +338,11 @@ async def session(ws: WebSocket) -> None:
                 await _pause(ws, live, msg["type"])
             elif msg["type"] == "rating":
                 await _rate(ws, live, msg["value"])
+            elif msg["type"] == "bit_label":
+                if live.source is None:
+                    log.info("ignored bit rating %s: no live show", msg["key"])
+                else:
+                    live.source.press(msg["bit"], None, msg["key"])
             elif msg["type"] == "reaction":
                 if live.source is None:
                     log.info("ignored press %s: no live show", msg["key"])

@@ -2213,6 +2213,29 @@ Paired over the 30 prompts (bootstrap 95%): `prompt_on_base` +3 points (-17 to +
 
 **Outcome.** No change to the live prompt (gen-v5 stays; it costs nothing and is not worse). Connection work by prompt wording stops on qwen3. If the remaining third matters, it needs a measure first: no judge is trusted on qwen3 (Exp 46), so D-131's structure term would need a code measure or the user's labels as the reward check. **Limits:** one rater, 30 prompts; a gain under about 20 points either way cannot be seen; the heard-once rule is stricter than Exp 46's (80% one bit there, on base gen-v5 training threads); gen-v4 still asks for tags and a callback, so this compares two connection asks, not ask against none.
 
+## <a id="d-136"></a>D-136 · 2026-12-02 — The training reward is one rating of the whole bit, given after its last line (user)
+Decided by the user, 2026-12-02. **ID gap on purpose:** D-130 to D-135 are on branches that are not merged yet, so D-136 is reserved for this decision even though main's last entry is D-129 (first written as D-135, renumbered 2026-12-04 because PR #105 took D-135 for Exp 48). It amends invariant 5 in CLAUDE.md.
+
+**Problem.** The operator pressed a level 0 to 3 after each of a bit's 5 lines, and `reward_v1` averaged them. The user judges a bit by its whole arc: a dead middle line with a strong closer is still a high bit, and a mean of line labels cannot say that. The same holds for a real audience, where the operator's read of the room at the end of the bit is the better summary.
+
+**Options.**
+
+| Option | For | Against | Chosen |
+|---|---|---|---|
+| (A) Line labels only; reward = a closer-weighted mean of them | No new key press; one formula change | The weights are a guess; it still cannot say "the whole bit was fine"; it is not how the user judges | No |
+| (B) One bit rating only; drop the per-line labels | Simplest for the operator | Loses the input to the mid-bit next-mode guess (`app/predict.py`, D-115) and the line labels used for analysis | No |
+| (C) Both: line labels stay, the bit rating is the reward | Reward matches how the user judges; the guess and the analysis keep their inputs | One more key press per bit; a bit not rated before its timeout teaches nothing | **Yes (the user's)** |
+
+**Mechanism.** After a bit's last line and its hold, the show asks for one rating with the same keys (W, K, Space, D = 3, 2, 1, 0). `source.bit_label` writes a `bit_label` row (`bit, source, level, key, latency_s`; level null on timeout); within a short hold (`bit_label_hold_s`) the last press wins, as for a line. `reward_v2(level) = level / 3`, `reward.VERSION = 2`, and `bit_end` logs `reward_version` 2, the reward and `reward_from: "bit_label"`. The timeout (`bit_label_timeout_s`, 10 s) is the only way to skip: no skip key. A bit not rated in time has no reward and no director update, the same as "too few labels" before; there is no fallback to the line mean. A bit with no line played is not asked. `show_start` logs `audience: "self"` (the user judging alone) or `"room"`, read from an optional `audience` field of the start message (default `self`; the operator UI does not send it yet). The rating is the reward for both. The wait does not hold up the next bit when its mode was guessed (D-115): that bit's preparation started after line 3 and keeps running. When the guess missed or was off, preparation starts after the rating, because the mode needs the update first.
+
+**Replay.** `app.director.bit_reward` is the one function replay uses: a bit with a `bit_label` row takes it (last button row wins, else the last row of any source; a timeout is no reward), a bit without one keeps the v1 line mean, so old sessions keep their meaning. `load_director`, `finished_bits` and the cached-bit pool (`app.cache`) all call it. The live loop uses `reward_v2` on the same level, and a test checks that the director replayed from a log equals the one that learned live. The audience tag is available but nothing filters on it yet.
+
+**Sim.** A simulated room has no model of a whole-bit judgement. `SimRoom.bit_label` gives the rounded mean of the bit's line levels (half up), source `sim`. `sim/env.py` (`AudienceEnv`) is untouched and still rewards the mean, so no sim experiment changes; a sim show through the live loop now learns from the rounded level, which is coarser than the mean. The mid-bit guess (`predict_mode`) still teaches its copy the line-mean partial reward; unchanged.
+
+**Judgment call, not measured:** the 10 s timeout and 1 s hold; rounding half up for the sim room; no skip key; the line-mean floor of 3 labels kept for old logs; replay ignoring the audience tag. **Not an experiment:** no notebook section and no decision-plot entry.
+
+**Planned check (after the user's next shows).** Compare how well three formulas predict the bit rating: the plain line mean, a closer-weighted mean, and the last line alone (Spearman correlation per formula, over the rated bits). If the closer-weighted mean or the last line predicts clearly better than the plain mean, line labels could stand in where a rating is missing; if none does, the rating cannot be rebuilt from lines and stays the only reward.
+
 ## <a id="d-138"></a>D-138 · 2026-12-04 — Lines are hidden from the audience by default; a debug mode shows them like synced lyrics, placeholders in another colour (user, light log)
 
 **Feedback (2026-12-04).** Professor A wants the spoken line shown like song lyrics (current line lit, previous and next greyed) and placeholder lines in a different colour so a debug run tells them apart. Professor B says the audience should not read the jokes: reading kills them compared with hearing them.

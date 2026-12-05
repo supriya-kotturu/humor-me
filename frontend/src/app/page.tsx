@@ -19,7 +19,7 @@ const label = (options: [string, string][], value: string) => options.find(([v])
 
 const ROOMS: { value: Room; title: string; body: string }[] = [
   { value: "sim", title: "Practice", body: "A pretend audience laughs on its own. Nothing to press. Best for a first try." },
-  { value: "live", title: "Real audience", body: "People are watching. After each joke you press a key for how they reacted." },
+  { value: "live", title: "Real audience", body: "People are watching. After each joke you press a key for how they reacted, then once more for the whole bit." },
 ];
 
 const STATUS: Record<ShowState, string> = {
@@ -33,7 +33,7 @@ const STATUS: Record<ShowState, string> = {
 export default function Home() {
   const {
     state, lyrics, analyser, start, room, reactionWindow, pressed, flash, notice, endStatus, rating, rate, react,
-    paused, togglePause,
+    paused, togglePause, writer,
   } = useShow();
   const [setup, setSetup] = useState<ShowSetup>({
     venue: "bar",
@@ -171,6 +171,8 @@ export default function Home() {
             ["Where", label(VENUES, setup.venue)],
             ["Mood", label(ENERGIES, setup.energy)],
             ["Ages", label(AGES, setup.age)],
+            // The model actually speaking, as the server reports it (D-136), so a show on the wrong writer is caught on screen.
+            ...(writer ? [["Writer", writer] as [string, string]] : []),
           ]}
         />
       )}
@@ -195,7 +197,9 @@ export default function Home() {
               : room === "sim"
                 ? "Practice show: the pretend audience reacts by itself. Just watch."
                 : canReact
-                  ? "Now! How did the room react? Press one key."
+                  ? reactionWindow?.joke === null
+                    ? "Rate the whole bit. How was it, start to finish? Press one key."
+                    : "Now! How did the room react? Press one key."
                   : "Listen. Wait for the joke to finish."}
           </p>
           <div className={styles.buttons}>

@@ -180,7 +180,7 @@ def server(monkeypatch, tmp_path):
     monkeypatch.setattr(main, "get_tts", FakeTTS)
     monkeypatch.setattr(main, "sessions_dir", tmp_path)
     monkeypatch.setattr(main, "reaction_config", ReactionConfig(
-        holds={3: 0.003, 2: 0.002, 1: 0.001, 0: 0.001, None: 0.0}, timeout_s=0.5))
+        holds={3: 0.003, 2: 0.002, 1: 0.001, 0: 0.001, None: 0.0}, timeout_s=0.5, bit_label_timeout_s=0.05, bit_label_hold_s=0.001))
     return tmp_path
 
 

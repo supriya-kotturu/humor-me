@@ -43,7 +43,9 @@ regret like √T or log T; a policy that never learns grows it linearly.
 ## In this project
 
 - Arms: 6 HumorGen modes. Context: venue / energy / age (+ recent history, pending decision).
-- Reward: 0–3 laugh level scaled to [0, 1]; logs keep the level.
+- Reward: 0–3 level scaled to [0, 1]; logs keep the level. In live shows it is the operator's one
+  rating of the whole bit, given after its last line (D-136), not the mean of line labels; the sim
+  still rewards the mean.
 - Evaluated in [simulation](simulated-audience.md) first, then live with an operator laugh
   button as a fallback reward.
 

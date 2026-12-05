@@ -16,7 +16,7 @@ from app.cache import CachedBit, screen
 from app.log import SessionLog
 from app.predict import predict_mode
 from app.pauses import Pauses, overlaps
-from app.reward import VERSION, reward_v1
+from app.reward import VERSION, reward_v1, reward_v2
 from app.rooms import REACTION
 from app.tts import wav_seconds
 from sim.env import AudienceEnv, Context
@@ -74,6 +74,14 @@ class RewardSource(Protocol):
         """Wait out the hold. Returns a corrected (level, key, latency_s) if the operator changed their mind, else None."""
         ...
 
+    async def bit_label(self, bit: int, timeout: float) -> tuple[int | None, str | None, float]:
+        """The rating of the whole bit, asked after its last line (D-136); level None when the timeout ran out."""
+        ...
+
+    async def bit_hold(self, bit: int, seconds: float, clock: Clock) -> tuple[int | None, str | None, float] | None:
+        """Like `hold`, for the bit rating."""
+        ...
+
 
 class UniformSelector:
     selector_id = "uniform"
@@ -110,6 +118,7 @@ class _Plan:
     render_timing: dict = field(default_factory=dict)  # what the render of options[0] measured; see `_render`
     bank_from: int | None = None  # index of the first bank item in `items`, once the bank was consulted
     ready_from: float | None = None  # on a bit's first plan: when the bit was ready, until its first line is logged
+    played: bool = False  # the line reached the room: the bit then gets a rating
 
 
 def _synthesize(tts, text: str):
@@ -360,6 +369,7 @@ async def _joke(bit, joke, plans, *, tts, player, source, clock, log, config, sp
     if (ready := plans[0].ready_from) is not None:
         plans[0].ready_from = None
         overhang = {"bridge_overhang_s": max(0.0, start - ready)}
+    plan.played = True
     log.write("joke_played", bit=bit, joke=joke, chosen=chosen, pick_prob=prob, text=text,
               tts_seconds=tts_seconds, audio_seconds=wav_seconds(wav), audio_start_at=start, audio_end_at=end, **overhang)
     level, key, latency = await source.reaction(bit, joke, config.timeout_s)
@@ -374,6 +384,20 @@ async def _joke(bit, joke, plans, *, tts, player, source, clock, log, config, sp
         log.write("reaction", bit=bit, joke=joke, source=source.source, level=level, key=key, latency_s=latency)
     log.write("gap", bit=bit, joke=joke, planned_hold_s=hold, actual_gap_s=clock.now() - before)
     return None if spoiled else level
+
+
+async def _rate_bit(bit, source, clock, log, config) -> int | None:
+    """The operator's one rating of the whole bit (D-136). Last press wins within the hold, like a line's reaction.
+    None when the timeout ran out: the only way to skip, and the bit then teaches the director nothing."""
+    level, key, latency = await source.bit_label(bit, config.bit_label_timeout_s)
+    log.write("bit_label", bit=bit, source=source.source, level=level, key=key, latency_s=latency)
+    while True:
+        fix = await source.bit_hold(bit, config.bit_label_hold_s, clock)
+        if fix is None:
+            break
+        level, key, latency = fix
+        log.write("bit_label", bit=bit, source=source.source, level=level, key=key, latency_s=latency)
+    return level
 
 
 # A bit prepares after the previous one ends, so the wait is generation (deadline 12 s) then the filter (25 s), about
@@ -530,7 +554,7 @@ async def run_show(director, room: str, context: dict, *, generator: Generator, 
                    fallback: Generator | None = None, bridge_lines: list[str] | None = None,
                    cached: dict[str, list[CachedBit]] | None = None, pauses: Pauses | None = None,
                    cache_info=None, bridge_seed: int | None = None, predict: bool = PREDICT_NEXT_BIT,
-                   pick_rule: str | None = None) -> None:
+                   pick_rule: str | None = None, audience: str = "self") -> None:
     """One show. `director` is an EpsilonSoft over LinUCB, already warm: the caller replays the career into it
     (app.director.load_director) so this loop never decides which rooms count."""
     modes = AudienceEnv().modes
@@ -567,7 +591,7 @@ async def run_show(director, room: str, context: dict, *, generator: Generator, 
               policy={"name": "linucb", "epsilon": director.eps, "alpha": inner.alpha, "prior": "uniform",
                       "seed": explore_seed},
               generator_id=generator.generator_id, selector_id=selector.selector_id, git_sha=git_sha,
-              pick_rule=pick_rule, operator=operator, audio=audio or {"consent": False, "path": None})
+              pick_rule=pick_rule, operator=operator, audience=audience, audio=audio or {"consent": False, "path": None})
     if (summary := getattr(generator, "tonight_summary", None)) and (tonight := summary()):
         log.write("tonight", **tonight)  # D-119: what the operator approved, and where it came from
     if bridge_lines or cache_report:  # invariant 6: what the show could play, what the rule dropped, the filler order
@@ -681,9 +705,12 @@ async def run_show(director, room: str, context: dict, *, generator: Generator, 
                                    gate=[p.render for p in plans[joke + 1:] if p.render], progress=progress)
                     guess = _Guess(bit + 1, mode, task, rows, fork, gen_fork, fb_fork, picked, progress, snapshot,
                                    clock.now(), reward_v1(levels) is not None)
-            reward = reward_v1(levels)
+            # D-136: asked once the last line and its hold are over. A guessed next bit is already preparing by now, so
+            # the wait costs the show only when the guess missed or the bit was never guessed.
+            level = await _rate_bit(bit, source, clock, log, config) if any(p.played for p in plans) else None
+            reward = reward_v2(level)
             log.write("bit_end", bit=bit, n_labels=sum(lv is not None for lv in levels), reward_version=VERSION,
-                      reward=reward)
+                      reward=reward, reward_from="bit_label")
             if reward is not None:
                 director.update(obs, action, reward)
             last_action, last_reward = action, reward

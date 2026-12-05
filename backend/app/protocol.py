@@ -84,6 +84,11 @@ def parse(frame: dict) -> dict:
         if not isinstance(key, str) or key not in KEY_LEVELS:
             raise ProtocolError(f"key must be one of {tuple(KEY_LEVELS)}")
         return {"type": kind, "bit": _int(msg, "bit"), "joke": _int(msg, "joke"), "key": key}
+    if kind == "bit_label":  # D-136: the whole-bit rating, the same keys as a line's reaction
+        key = msg.get("key")
+        if not isinstance(key, str) or key not in KEY_LEVELS:
+            raise ProtocolError(f"key must be one of {tuple(KEY_LEVELS)}")
+        return {"type": kind, "bit": _int(msg, "bit"), "key": key}
     if kind == "rating":
         value = msg.get("value")
         if not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= 5:
@@ -112,8 +117,11 @@ def parse(frame: dict) -> dict:
             raise ProtocolError("prompt must be a non-empty string of at most 32 characters")
         if pick is not None and not isinstance(pick, bool):
             raise ProtocolError("distinct must be true or false")
+        audience = msg.get("audience", "self")
+        if audience not in ("self", "room"):
+            raise ProtocolError("audience must be 'self' or 'room'")
         return {"type": kind, "context": {f: context[f] for f in ("venue", "energy", "age")}, "room": msg["room"],
-                "operator": operator, "consent": consent, **({} if writer is None else {"writer": writer}),
+                "operator": operator, "audience": audience, "consent": consent, **({} if writer is None else {"writer": writer}),
                 **({} if prompt is None else {"prompt": prompt}), **({} if pick is None else {"distinct": pick}),
                 **({} if (tonight := parse_tonight(msg.get("tonight"))) is None else {"tonight": tonight})}
     raise ProtocolError(f"unknown message type {kind!r}")

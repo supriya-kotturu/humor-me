@@ -16,6 +16,13 @@ log = logging.getLogger(__name__)
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
+def _window_msg(state: str, bit: int, joke: int | None) -> dict:
+    """A line's window is `reaction_window`; the whole-bit rating after the last line is `bit_window`."""
+    if joke is None:
+        return {"type": "bit_window", "state": state, "bit": bit}
+    return {"type": "reaction_window", "state": state, "bit": bit, "joke": joke}
+
+
 class ButtonSource:
     """Rewards from the operator's keys. The window opens when audio ends and closes at the end of the hold (or on
     timeout). A press outside it is never a `reaction` row: replay counts every row, so it is only noted in `log`."""
@@ -24,14 +31,14 @@ class ButtonSource:
     def __init__(self, send, clock, pauses=None):
         self.send, self.clock = send, clock
         self.pauses = Pauses() if pauses is None else pauses  # the window and the hold stop while the show is paused
-        self._window: tuple[int, int] | None = None
+        self._window: tuple[int, int | None] | None = None  # (bit, joke), or (bit, None) for the bit rating
         self._opened = 0.0
         self._presses: asyncio.Queue = asyncio.Queue()
 
     def begin_bit(self, action: int) -> None:
         pass
 
-    def press(self, bit: int, joke: int, key: str) -> None:
+    def press(self, bit: int, joke: int | None, key: str) -> None:
         if self._window != (bit, joke):
             log.info("ignored press %s for bit %s joke %s: window is %s", key, bit, joke, self._window)
             return
@@ -40,18 +47,25 @@ class ButtonSource:
     async def _close(self) -> None:
         bit, joke = self._window
         self._window = None  # before the await, so a press racing the send is already late
-        await self.send({"type": "reaction_window", "state": "closed", "bit": bit, "joke": joke})
+        await self.send(_window_msg("closed", bit, joke))
 
     async def reaction(self, bit: int, joke: int, timeout: float):
         while not self._presses.empty():
             self._presses.get_nowait()
         self._window, self._opened = (bit, joke), self.clock.now()
-        await self.send({"type": "reaction_window", "state": "open", "bit": bit, "joke": joke})
+        await self.send(_window_msg("open", bit, joke))
         try:
             return await self.pauses.get_within(self._presses, timeout)
         except asyncio.TimeoutError:
             await self._close()
             return None, None, timeout
+
+    async def bit_label(self, bit: int, timeout: float):
+        """The window for the whole-bit rating (D-136): the same keys, the same press queue, joke None."""
+        return await self.reaction(bit, None, timeout)
+
+    async def bit_hold(self, bit: int, seconds: float, clock):
+        return await self.hold(bit, None, seconds, clock)
 
     async def hold(self, bit: int, joke: int, seconds: float, clock):
         if self._window is None:  # timed out: nothing to hold for
@@ -75,6 +89,16 @@ class AnnouncedSim(SimRoom):
         level, key, latency = await super().reaction(bit, joke, timeout)
         await self.send({"type": "sim_reaction", "bit": bit, "joke": joke, "key": key})
         return level, key, latency
+
+    async def bit_label(self, bit: int, timeout: float):
+        await self.send(_window_msg("open", bit, None))
+        level, key, latency = await super().bit_label(bit, timeout)
+        await self.send({"type": "sim_reaction", "bit": bit, "joke": None, "key": key})
+        return level, key, latency
+
+    async def bit_hold(self, bit: int, seconds: float, clock):
+        await super().bit_hold(bit, seconds, clock)
+        await self.send(_window_msg("closed", bit, None))
 
     async def hold(self, bit: int, joke: int, seconds: float, clock):
         await super().hold(bit, joke, seconds, clock)

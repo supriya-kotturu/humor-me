@@ -22,6 +22,9 @@ level   = thresholds cleared by latent + N(0, noise)          ← 0, 1, 2 or 3
 reward  = level / 3
 ```
 
+The sim has no model of a whole-bit judgement (D-136): in a live show a sim room rates a bit as the rounded
+mean of its line levels, and `AudienceEnv` itself still rewards the mean.
+
 - **Ordinal laugh level** (0–3) matches what live laugh detection and transcript labels give.
   Scaling to [0, 1] keeps samplers simple.
 - **Exact oracle:** E[level] = Σ Φ((latent − θₖ)/σ), so regret carries no sampling noise.

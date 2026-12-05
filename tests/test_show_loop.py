@@ -21,7 +21,7 @@ from sim.env import AudienceEnv  # noqa: E402
 
 main = importlib.import_module("app.main")
 CTX = {"venue": "bar", "energy": "normal", "age": "mixed"}
-FAST = ReactionConfig(holds={3: 0.003, 2: 0.002, 1: 0.001, 0: 0.001, None: 0.0}, timeout_s=0.5)
+FAST = ReactionConfig(holds={3: 0.003, 2: 0.002, 1: 0.001, 0: 0.001, None: 0.0}, timeout_s=0.5, bit_label_timeout_s=0.05, bit_label_hold_s=0.001)
 # Written out here, not imported, so a wrong table in app code fails these tests.
 LEVEL_OF = {"W": 3, "K": 2, "Space": 1, "D": 0}
 
@@ -43,7 +43,7 @@ def start(room, operator="t"):
     return {"type": "start", "context": CTX, "room": room, "operator": operator}
 
 
-def pump(ws, on_open=None, on_closed=None, stop=lambda m: m["type"] == "show_end"):
+def pump(ws, on_open=None, on_closed=None, stop=lambda m: m["type"] == "show_end", on_bit=None):
     """Play the browser: acknowledge every audio blob, hand each window event to a callback, return what arrived."""
     seen = []
     while True:
@@ -58,6 +58,8 @@ def pump(ws, on_open=None, on_closed=None, stop=lambda m: m["type"] == "show_end
             callback = on_open if msg["state"] == "open" else on_closed
             if callback:
                 callback(msg)
+        if msg["type"] == "bit_window" and msg["state"] == "open" and on_bit:  # D-136: the whole-bit rating
+            on_bit(msg)
         if stop(msg):
             return seen
 
@@ -99,7 +101,7 @@ def test_a_whole_simulated_show_logs_40_reactions(server):
     assert rows[0]["room"] == "sim" and rows[0]["generator_id"] == "bank-v1" and rows[0]["operator"] == "t"
     assert isinstance(rows[0]["policy"]["seed"], int) and rows[0]["git_sha"]
     assert rows[-1]["status"] == "finished"
-    keys = [m["key"] for m in seen if m["type"] == "sim_reaction"]
+    keys = [m["key"] for m in seen if m["type"] == "sim_reaction" and m["joke"] is not None]
     assert keys == [r["key"] for r in reactions(rows)] and len(keys) == 40
     first = next(r for r in rows if r["event"] == "candidates")
     assert first["prompt_id"].startswith("bank-v1:") and first["prompt"] == "bank-v1.yaml"
@@ -128,7 +130,7 @@ def test_a_live_show_answered_with_keys_logs_the_frozen_levels(server):
 
 
 def test_the_last_press_wins_during_the_hold_and_the_hold_restarts(server, monkeypatch):
-    monkeypatch.setattr(main, "reaction_config", ReactionConfig(holds={3: 0.02, 1: 0.5, 2: 0.02, 0: 0.02}, timeout_s=2))
+    monkeypatch.setattr(main, "reaction_config", ReactionConfig(holds={3: 0.02, 1: 0.5, 2: 0.02, 0: 0.02}, timeout_s=2, bit_label_timeout_s=0.05, bit_label_hold_s=0.001))
     fired = []
 
     def two_presses(msg):
@@ -161,10 +163,12 @@ def test_a_late_or_misdirected_press_is_not_a_reaction_and_changes_no_reward(ser
 
     with TestClient(main.app).websocket_connect("/ws") as ws:
         ws.send_json(start("live"))
-        pump(ws, on_open=wrong_then_right, on_closed=late)
+        pump(ws, on_open=wrong_then_right, on_closed=late,
+             on_bit=lambda msg: ws.send_json({"type": "bit_label", "bit": msg["bit"], "key": "K"}))
     rows = only_log(server)
     assert len(sent) == 40
     assert [r["level"] for r in reactions(rows)] == [2] * 40
+    assert [r["level"] for r in rows if r["event"] == "bit_label"] == [2] * 8
     assert [r["reward"] for r in rows if r["event"] == "bit_end"] == pytest.approx([2 / 3] * 8)
 
 
@@ -228,8 +232,9 @@ def test_a_corrupt_session_log_fails_the_start_visibly(server):
 
 
 def test_the_mode_never_reaches_the_client(server):
-    fields = {"line": {"type", "text", "source", "next_text"}, "reaction_window": {"type", "state", "bit", "joke"},
-              "sim_reaction": {"type", "bit", "joke", "key"}, "show_end": {"type", "status", "ratable"}}
+    fields = {"line": {"type", "text", "source", "next_text"}, "reaction_window": {"type", "state", "bit", "joke"}, "bit_window": {"type", "state", "bit"},
+              "sim_reaction": {"type", "bit", "joke", "key"}, "show_end": {"type", "status", "ratable"},
+              "writer": {"type", "model"}}
     with TestClient(main.app).websocket_connect("/ws") as ws:
         ws.send_json(start("sim"))
         seen = pump(ws)
@@ -391,7 +396,7 @@ def test_a_show_closed_while_paused_leaves_an_unmatched_pause_before_show_end(se
 
 def test_the_show_holds_while_paused_and_the_next_joke_keeps_its_label(server, monkeypatch):
     monkeypatch.setattr(main, "reaction_config", ReactionConfig(holds={3: 0.05, 2: 0.05, 1: 0.05, 0: 0.05, None: 0.0},
-                                                                 timeout_s=0.3))
+                                                                 timeout_s=0.3, bit_label_timeout_s=0.05, bit_label_hold_s=0.001))
     first = []
 
     def on_open(msg):
@@ -461,6 +466,27 @@ def test_the_server_builds_the_cache_pool_from_the_environment_and_hands_it_to_t
         pump(ws)
     assert got["cache_info"].skip_heard is skip and got["cached"] == {}  # no live show logged, so nothing to drop either way
     assert got["cache_info"].heard_dropped == (0 if skip else None) and got["bridge_lines"] == ["a filler"]
+
+
+def test_the_server_tells_the_screen_which_writer_is_on_before_the_first_line(server, monkeypatch):
+    from app.bank import BankGenerator
+    from app.live import BankOnlySafety
+
+    class Client:
+        model = "humor-qwen3-B"
+
+    async def spy(*args, **kwargs):
+        pass
+
+    generator = BankGenerator()
+    generator.client = Client()
+    monkeypatch.setattr(main, "make_stack", lambda room, writer=None, prompt=None: (generator, BankOnlySafety(), None, []))
+    monkeypatch.setattr(main, "warm_up", lambda g: None)
+    monkeypatch.setattr(main, "run_show", spy)
+    with TestClient(main.app).websocket_connect("/ws") as ws:
+        ws.send_json(start("sim"))
+        seen = pump(ws)
+    assert {"type": "writer", "model": "humor-qwen3-B"} in seen
 
 
 def test_a_writer_that_cannot_load_stops_the_show_before_it_starts(server, monkeypatch):

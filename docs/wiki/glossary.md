@@ -73,7 +73,8 @@ laughs. A crowd-work exchange (banter with the audience) counts as its own bit.
 | **Context** | What the director knows about the room before choosing: venue, energy, age, plus the last bit's mode and how it landed | `obs["context"]`, `features()` |
 | **Arm / action** | One choice the director can make: a mode for the next bit (6 arms) | `env.step(mode_index)` |
 | **Replay** | Rebuilding the director's memory from saved show logs: start from a blank director and feed it every finished bit again, in the order it happened, with rewards worked out fresh from the operator's button presses. The result must match what the director learned live, number for number | `backend/app/director.py` `load_director` |
-| **Reward** | How well the bit landed: mean laugh level of its jokes ÷ 3, in [0, 1] | `reward` from `env.step` |
+| **Reward** | How well the bit landed, in [0, 1]. In the sim: mean laugh level of its jokes ÷ 3. In live shows: the bit rating ÷ 3 (D-136) | `reward` from `env.step`; `reward_v2` |
+| **Bit rating** | The operator's one score (0 to 3, same keys as a line) for a whole bit, pressed after its last line. It is the training reward; line labels stay logged and feed the mid-bit guess. No press before the timeout means no rating and no learning from that bit | `bit_label` row, D-136 |
 | **Policy** | The rule that turns context into an action | `sim/policies.py` |
 | **Bandit / contextual bandit** | Choose an arm, see only that arm's reward, learn; "contextual" = the best arm depends on the context | [Contextual bandits](contextual-bandits.md) |
 | **Explore / exploit** | Try a mode to learn about it vs use the mode believed best | |

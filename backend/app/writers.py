@@ -7,14 +7,15 @@ import httpx
 from app import distinct, generate, llm
 
 log = logging.getLogger(__name__)
-CHOICES: tuple[tuple[str, str], ...] = (
+CHOICES: tuple[tuple[str, str], ...] = (  # B first (the default) until D-142's vote; the rest in Exp 50's Opus ranking (D-141)
     ("humor-qwen3-B", "B: trained to be funnier (recommended); won the audience vote, but repeats itself more"),
+    ("humor-qwen3-S2e1D2", "S2e1D2: S2e1 then trained to be funnier, 2 rounds; tied with B as Opus's top pick (Exp 50)"),
+    ("humor-qwen3-S2", "S2: trained on varied topics instead of robot bits (2 rounds of training)"),
+    ("humor-qwen3-S2e4", "S2, 4 rounds: over-trained test version; repeats openers the most"),
     ("qwen3:4b-instruct", "A: the untrained base model; more variety"),
     ("humor-qwen3-C", "C: trained on people's rankings; most variety, as funny as A"),
     ("humor-qwen3-S", "S: B's first training step only (trained on robot-heavy bits), before the funnier-than training"),
-    ("humor-qwen3-S2", "S2: trained on varied topics instead of robot bits (2 rounds of training)"),
-    ("humor-qwen3-S2e1", "S2e1: S2 stopped after 1 round, before it starts memorising; the S2 version to try"),
-    ("humor-qwen3-S2e4", "S2, 4 rounds: over-trained test version; repeats openers the most"),
+    ("humor-qwen3-S2e1", "S2e1: S2 stopped after 1 round, before it starts memorising"),
 )
 MODELS = tuple(m for m, _ in CHOICES)
 # The writer prompt versions the operator can pick per show (D-129). Order is the user's call; keys must be in generate.PROMPTS.

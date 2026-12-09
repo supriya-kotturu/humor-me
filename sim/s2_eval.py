@@ -1,7 +1,7 @@
 """Exp 44 (D-132), model side: does S2e1 stop repeating its openers without becoming less connected or less safe than the base, and is it funnier?
 
 D-139 (2026-12-04): the user dropped all human votes. The code metrics (`write`, `metrics`) now cover every writer that has bits (A, B, C, S, S2,
-S2e1, S2e4 and later S2e1D and S2e1D2), paired against A. `plan`, `bar`, `vote` and `score` below are kept callable but UNUSED: nothing reads their
+S2e1, S2e4 and later S2e1D and S2-with-one-epoch-then-DPO), paired against A. `plan`, `bar`, `vote` and `score` below are kept callable but UNUSED: nothing reads their
 output. The funniness comparison is `sim/writer_tourney.py` (a Claude judge, reported only).
 
 A is the base qwen3:4b-instruct. S2e1 is the base after SFT on 869 varied, connected rows (epoch 1 of the 4-epoch run), fixed by the user on
@@ -11,7 +11,7 @@ The bench has two halves: code-only measures over each writer's eval bits (no vo
 
 Usage (laptop; Ollama serving ONE writer at a time; `--env-file` from a worktree is the main checkout's backend/.env; `data/` is gitignored):
     python -m sim.s2_eval write --writer qwen3:4b-instruct --env-file backend/.env   # A: 60 eval bits -> data/dpo-s2/eval/<writer>/, resumable
-    python -m sim.s2_eval write --writer humor-qwen3-S2e1 --env-file backend/.env    # repeat per writer: S2e1, B, C, S, S2, S2e4, later S2e1D, S2e1D2
+    python -m sim.s2_eval write --writer humor-qwen3-S2e1 --env-file backend/.env    # repeat per writer: S2e1, B, C, S, S2, S2e4, later S2e1D, S2-with-one-epoch-then-DPO
     python -m sim.s2_eval metrics [--no-judge] [--yes] [--record] --env-file backend/.env   # prints the judge calls and cost first; -> reports/metrics/s2_eval_metrics.json
     # UNUSED since D-139 (votes dropped), kept callable:
     python -m sim.s2_eval plan [--s2 NAME]            # 15 blind pairs, S2e1 (or --s2) against A
@@ -21,7 +21,7 @@ Usage (laptop; Ollama serving ONE writer at a time; `--env-file` from a worktree
 
 Writers (Ollama names): A qwen3:4b-instruct (the reference every paired number is against), B humor-qwen3-B and C humor-qwen3-C (Exp 38's DPO
 writers), S humor-qwen3-S (descriptive row only: different training data, not compared), S2 humor-qwen3-S2 (2 epochs), S2e1..S2e4
-humor-qwen3-S2eK (the checkpoints of a 4-epoch run), S2e1D humor-qwen3-S2e1D (D-137's rule pick, DPO epoch 1) and S2e1D2 humor-qwen3-S2e1D2 (DPO epoch 2, a check on the
+humor-qwen3-S2eK (the checkpoints of a 4-epoch run), S2e1D humor-qwen3-S2e1D (D-137's rule pick, DPO epoch 1) and S2-with-one-epoch-then-DPO humor-qwen3-S2-with-one-epoch-then-DPO (DPO epoch 2, a check on the
 epoch choice), both may be missing. The epoch comparison (S2e1 and S2e4
 minus S2: same data, epochs only) is reported and picks nothing. `write` takes any Ollama name.
 
@@ -56,10 +56,10 @@ from sim import thread_coherence as tc  # noqa: E402
 NAME = "s2_eval"
 METRICS_NAME = "s2_eval_metrics"
 # D-139: every writer with bits gets a row (the tournament, `sim/writer_tourney.py`, reads the same bits). B and C are the Exp 38 writers
-# (DPO on Haiku's labels, DPO on the user's pairs); S2e1D and S2e1D2 (D-137, S2e1 plus DPO, epochs 1 and 2) may be missing: a writer with no bits is left out.
+# (DPO on Haiku's labels, DPO on the user's pairs); S2e1D and S2-with-one-epoch-then-DPO (D-137, S2e1 plus DPO, epochs 1 and 2) may be missing: a writer with no bits is left out.
 WRITERS = {"A": "qwen3:4b-instruct", "B": "humor-qwen3-B", "C": "humor-qwen3-C", "S": "humor-qwen3-S", "S2": "humor-qwen3-S2",
            **{f"S2e{k}": f"humor-qwen3-S2e{k}" for k in range(1, 5)}, "S2e1D": "humor-qwen3-S2e1D",
-           "S2e1D2": "humor-qwen3-S2e1D2"}
+           "S2-with-one-epoch-then-DPO": "humor-qwen3-S2-with-one-epoch-then-DPO"}
 BASE = "A"  # every paired difference is a writer minus A (the base model)
 UNUSED = "D-139 (2026-12-04): human votes are dropped. This command is kept callable but nothing uses it; the bench's result is `metrics`, and `sim/writer_tourney.py` ranks S2e1."
 NOT_COMPARED = "S"  # trained on different data: a descriptive row only, in no paired comparison

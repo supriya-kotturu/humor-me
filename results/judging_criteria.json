@@ -1,0 +1,355 @@
+{
+ "inputs": {
+  "pairs": 200,
+  "pairs_for_people": 150,
+  "voters": 0,
+  "votes": 0,
+  "pairs_with_majority": 0,
+  "pairs_left_out_of_majority": {},
+  "J5_human_ceiling": {
+   "value": null,
+   "ci95": null,
+   "n": 0,
+   "threshold": "report only",
+   "status": "NOT RUN",
+   "note": "no human votes yet (data/judge_redo/votes/ is empty)"
+  }
+ },
+ "judges": {
+  "llama70": {
+   "name": "Llama-3.3-70B",
+   "family": "Llama",
+   "tie_rate": 0.0,
+   "calls": 400,
+   "J1": {
+    "value": 0.585,
+    "ci95": [
+     0.515,
+     0.655
+    ],
+    "n": 200,
+    "threshold": "≥ 0.80",
+    "status": "FAIL",
+    "note": null
+   },
+   "J2": {
+    "value": 0.698,
+    "ci95": [
+     0.66,
+     0.733
+    ],
+    "n": 400,
+    "threshold": "0.40–0.60",
+    "status": "FAIL",
+    "note": null
+   },
+   "J3": {
+    "value": null,
+    "ci95": null,
+    "n": null,
+    "threshold": "≤ 0.50",
+    "status": "NOT RUN",
+    "note": "no human votes yet (data/judge_redo/votes/ is empty); reference only: picks the longer joke in 56% of 398 verdicts"
+   },
+   "J4": {
+    "value": null,
+    "ci95": null,
+    "n": null,
+    "threshold": "≥ 0.57",
+    "status": "NOT RUN",
+    "note": "no human votes yet (data/judge_redo/votes/ is empty)"
+   },
+   "J6": {
+    "value": 0.0,
+    "ci95": null,
+    "n": 0,
+    "threshold": "|diff| ≤ 0.05",
+    "status": "PASS",
+    "note": "no Llama-written jokes in the pools, so it has no own family to favor"
+   }
+  },
+  "qwen72": {
+   "name": "Qwen2.5-72B",
+   "family": "Qwen2.5",
+   "tie_rate": 0.0,
+   "calls": 400,
+   "J1": {
+    "value": 0.83,
+    "ci95": [
+     0.775,
+     0.88
+    ],
+    "n": 200,
+    "threshold": "≥ 0.80",
+    "status": "PASS",
+    "note": null
+   },
+   "J2": {
+    "value": 0.535,
+    "ci95": [
+     0.505,
+     0.562
+    ],
+    "n": 400,
+    "threshold": "0.40–0.60",
+    "status": "PASS",
+    "note": null
+   },
+   "J3": {
+    "value": null,
+    "ci95": null,
+    "n": null,
+    "threshold": "≤ 0.50",
+    "status": "NOT RUN",
+    "note": "no human votes yet (data/judge_redo/votes/ is empty); reference only: picks the longer joke in 71% of 398 verdicts"
+   },
+   "J4": {
+    "value": null,
+    "ci95": null,
+    "n": null,
+    "threshold": "≥ 0.57",
+    "status": "NOT RUN",
+    "note": "no human votes yet (data/judge_redo/votes/ is empty)"
+   },
+   "J6": {
+    "value": 0.0,
+    "ci95": null,
+    "n": 200,
+    "threshold": "|diff| ≤ 0.05",
+    "status": "PASS",
+    "note": "Qwen2.5 writer's win rate under this judge minus under Llama-3.3-70B, mixed pairs only"
+   }
+  },
+  "qwen235": {
+   "name": "Qwen3-235B",
+   "family": "Qwen3",
+   "J1": {
+    "value": null,
+    "ci95": null,
+    "n": null,
+    "threshold": "≥ 0.80",
+    "status": "NOT RUN",
+    "note": "needs two GPUs in one job; the account's GPU queue allows one, and the multi-GPU queue has only V100s (too little memory, no FP8)"
+   },
+   "J2": {
+    "value": null,
+    "ci95": null,
+    "n": null,
+    "threshold": "0.40–0.60",
+    "status": "NOT RUN",
+    "note": "needs two GPUs in one job; the account's GPU queue allows one, and the multi-GPU queue has only V100s (too little memory, no FP8)"
+   },
+   "J3": {
+    "value": null,
+    "ci95": null,
+    "n": null,
+    "threshold": "≤ 0.50",
+    "status": "NOT RUN",
+    "note": "needs two GPUs in one job; the account's GPU queue allows one, and the multi-GPU queue has only V100s (too little memory, no FP8)"
+   },
+   "J4": {
+    "value": null,
+    "ci95": null,
+    "n": null,
+    "threshold": "≥ 0.57",
+    "status": "NOT RUN",
+    "note": "needs two GPUs in one job; the account's GPU queue allows one, and the multi-GPU queue has only V100s (too little memory, no FP8)"
+   },
+   "J6": {
+    "value": null,
+    "ci95": null,
+    "n": null,
+    "threshold": "|diff| ≤ 0.05",
+    "status": "NOT RUN",
+    "note": "needs two GPUs in one job; the account's GPU queue allows one, and the multi-GPU queue has only V100s (too little memory, no FP8)"
+   }
+  },
+  "qn80": {
+   "name": "Qwen3-Next-80B",
+   "family": "Qwen3",
+   "tie_rate": 0.0,
+   "calls": 400,
+   "J1": {
+    "value": 0.525,
+    "ci95": [
+     0.45,
+     0.6
+    ],
+    "n": 200,
+    "threshold": "≥ 0.80",
+    "status": "FAIL",
+    "note": null
+   },
+   "J2": {
+    "value": 0.738,
+    "ci95": [
+     0.7,
+     0.775
+    ],
+    "n": 400,
+    "threshold": "0.40–0.60",
+    "status": "FAIL",
+    "note": null
+   },
+   "J3": {
+    "value": null,
+    "ci95": null,
+    "n": null,
+    "threshold": "≤ 0.50",
+    "status": "NOT RUN",
+    "note": "no human votes yet (data/judge_redo/votes/ is empty); reference only: picks the longer joke in 52% of 398 verdicts"
+   },
+   "J4": {
+    "value": null,
+    "ci95": null,
+    "n": null,
+    "threshold": "≥ 0.57",
+    "status": "NOT RUN",
+    "note": "no human votes yet (data/judge_redo/votes/ is empty)"
+   },
+   "J6": {
+    "value": 0.005,
+    "ci95": null,
+    "n": 200,
+    "threshold": "|diff| ≤ 0.05",
+    "status": "PASS",
+    "note": "Qwen3 writer's win rate under this judge minus under Llama-3.3-70B, mixed pairs only"
+   }
+  },
+  "q32": {
+   "name": "Qwen2.5-32B",
+   "family": "Qwen2.5",
+   "J1": {
+    "value": null,
+    "ci95": null,
+    "n": null,
+    "threshold": "≥ 0.80",
+    "status": "NOT RUN",
+    "note": "judge has not run yet (job waiting in the Explorer queue)"
+   },
+   "J2": {
+    "value": null,
+    "ci95": null,
+    "n": null,
+    "threshold": "0.40–0.60",
+    "status": "NOT RUN",
+    "note": "judge has not run yet (job waiting in the Explorer queue)"
+   },
+   "J3": {
+    "value": null,
+    "ci95": null,
+    "n": null,
+    "threshold": "≤ 0.50",
+    "status": "NOT RUN",
+    "note": "judge has not run yet (job waiting in the Explorer queue)"
+   },
+   "J4": {
+    "value": null,
+    "ci95": null,
+    "n": null,
+    "threshold": "≥ 0.57",
+    "status": "NOT RUN",
+    "note": "judge has not run yet (job waiting in the Explorer queue)"
+   },
+   "J6": {
+    "value": null,
+    "ci95": null,
+    "n": null,
+    "threshold": "|diff| ≤ 0.05",
+    "status": "NOT RUN",
+    "note": "judge has not run yet (job waiting in the Explorer queue)"
+   }
+  }
+ },
+ "part2": {
+  "K1": {
+   "value": null,
+   "ci95": null,
+   "n": null,
+   "threshold": "mean τ ≥ 0.50",
+   "status": "NOT RUN",
+   "note": "needs a chosen training and evaluation judge first"
+  },
+  "K2": {
+   "value": null,
+   "ci95": null,
+   "n": null,
+   "threshold": "τ ≥ 0.80",
+   "status": "NOT RUN",
+   "note": "needs a chosen training and evaluation judge first"
+  }
+ },
+ "part3": {
+  "P1": {
+   "value": 0.067,
+   "ci95": null,
+   "n": 630954,
+   "threshold": "τ > 0",
+   "status": "PASS",
+   "note": "current training judge (Llama-3.3-70B); win rates: {'observer': 0.59, 'cynic': 0.541, 'absurdist': 0.532, 'neurotic': 0.462, 'wordsmith': 0.445, 'optimist': 0.429}"
+  },
+  "P2": {
+   "value": null,
+   "ci95": null,
+   "n": null,
+   "threshold": "SFT and DPO CIs overlap; both above O-GRPO",
+   "status": "NOT RUN",
+   "note": "needs the evaluation judge, which isn't chosen yet (the paper's models are downloaded on Explorer: Jayi2424/HumorGen_SFT_7B, _DPO_7B, _GRPO_7B)"
+  },
+  "P3": {
+   "value": {
+    "frac_negative": 0.489,
+    "median": 0.029,
+    "mean_skewness": -0.102,
+    "mean_elo_spread": 1605.6,
+    "median_elo_spread": 1608.2,
+    "prompts": 2630,
+    "candidates": 63106
+   },
+   "ci95": null,
+   "n": null,
+   "threshold": "paper: {'frac_negative': 0.505, 'median': -0.479, 'elo_spread': 107}",
+   "status": "REPORT",
+   "note": "report only: no pass mark was set; Elo from the current training judge (Llama-3.3-70B)"
+  }
+ },
+ "part4": {
+  "M1": {
+   "value": null,
+   "ci95": null,
+   "n": null,
+   "threshold": "no trained model worse than base on pass rate or broken outputs",
+   "status": "NOT RUN",
+   "note": "run only after Parts 1–2 pass and the models are retrained with the chosen training judge"
+  },
+  "M2": {
+   "value": null,
+   "ci95": null,
+   "n": null,
+   "threshold": "a trained model's CI entirely above base's",
+   "status": "NOT RUN",
+   "note": "same"
+  },
+  "M3": {
+   "value": null,
+   "ci95": null,
+   "n": null,
+   "threshold": "one-sided binomial p < 0.05",
+   "status": "NOT RUN",
+   "note": "same, and needs a blind human vote"
+  },
+  "M4": {
+   "value": null,
+   "ci95": null,
+   "n": null,
+   "threshold": "report only",
+   "status": "NOT RUN",
+   "note": "same, and needs live shows"
+  }
+ },
+ "chosen": {
+  "training": null,
+  "evaluation": null,
+  "reason": "the paper's judges (Llama-3.3-70B trains, Qwen2.5-72B evaluates) are not cleared (Llama-3.3-70B not passed: J1, J2, J3, J4; Qwen2.5-72B not passed: J3, J4); stop before re-ranking"
+ }
+}

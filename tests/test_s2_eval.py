@@ -509,7 +509,7 @@ def test_the_writer_list_is_open_any_subset_and_any_name(root, prompts, export_d
 
 def test_the_bench_covers_every_writer_with_bits_incl_b_c_and_s2e1d_and_a_missing_one_is_left_out(root, prompts, export_dir, capsys):
     """D-139: B and C join the known writers; S2e1D is allowed to be missing; the paired intervals stay against A."""
-    assert list(se.WRITERS) == ["A", "B", "C", "S", "S2", "S2e1", "S2e2", "S2e3", "S2e4", "S2e1D", "S2e1D2"]
+    assert list(se.WRITERS) == ["A", "B", "C", "S", "S2", "S2e1", "S2e2", "S2e3", "S2e4", "S2e1D", "S2-with-one-epoch-then-DPO"]
     for lb in ("A", "B", "C", "S2e1"):
         put(root, prompts, se.WRITERS[lb], lambda i, lb=lb: f"{lb}{i % 7} opener {i}")
     assert se.default_writers(root) == ["A", "B", "C", "S2e1"]

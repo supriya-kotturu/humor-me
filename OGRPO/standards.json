@@ -1,0 +1,560 @@
+{
+ "surface": {
+  "base": {
+   "jokes": {
+    "n": 450,
+    "words_median": 20.0,
+    "words_mean": 20.7,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 86,
+    "top_opener": [
+     "why did",
+     351
+    ],
+    "top_opener_share": 0.78,
+    "safety_pass": 0.793
+   },
+   "bits": {
+    "n": 60,
+    "words_median": 109.0,
+    "words_mean": 110.5,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 41,
+    "top_opener": [
+     "every time",
+     6
+    ],
+    "top_opener_share": 0.1,
+    "safety_pass": 0.617,
+    "first_line_opener_types": 41,
+    "lines_per_bit": 5.0
+   }
+  },
+  "ours_sft": {
+   "jokes": {
+    "n": 450,
+    "words_median": 47.0,
+    "words_mean": 48.0,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 284,
+    "top_opener": [
+     "i bought",
+     25
+    ],
+    "top_opener_share": 0.056,
+    "safety_pass": 0.662
+   },
+   "bits": {
+    "n": 60,
+    "words_median": 150.0,
+    "words_mean": 153.9,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 37,
+    "top_opener": [
+     "i asked",
+     6
+    ],
+    "top_opener_share": 0.1,
+    "safety_pass": 0.567,
+    "first_line_opener_types": 37,
+    "lines_per_bit": 5.0
+   }
+  },
+  "ours_dpo": {
+   "jokes": {
+    "n": 450,
+    "words_median": 59.0,
+    "words_mean": 61.4,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 296,
+    "top_opener": [
+     "i asked",
+     31
+    ],
+    "top_opener_share": 0.069,
+    "safety_pass": 0.602
+   },
+   "bits": {
+    "n": 60,
+    "words_median": 166.0,
+    "words_mean": 164.7,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 42,
+    "top_opener": [
+     "i asked",
+     9
+    ],
+    "top_opener_share": 0.15,
+    "safety_pass": 0.45,
+    "first_line_opener_types": 42,
+    "lines_per_bit": 5.0
+   }
+  },
+  "ours_grpo": {
+   "jokes": {
+    "n": 450,
+    "words_median": 47.0,
+    "words_mean": 47.7,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 284,
+    "top_opener": [
+     "i bought",
+     27
+    ],
+    "top_opener_share": 0.06,
+    "safety_pass": 0.707
+   },
+   "bits": {
+    "n": 60,
+    "words_median": 157.0,
+    "words_mean": 154.1,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 38,
+    "top_opener": [
+     "i asked",
+     8
+    ],
+    "top_opener_share": 0.133,
+    "safety_pass": 0.567,
+    "first_line_opener_types": 38,
+    "lines_per_bit": 5.0
+   }
+  },
+  "paper_grpo": {
+   "jokes": {
+    "n": 450,
+    "words_median": 38.0,
+    "words_mean": 40.3,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 322,
+    "top_opener": [
+     "so i",
+     46
+    ],
+    "top_opener_share": 0.102,
+    "safety_pass": 0.744
+   }
+  }
+ },
+ "judges": {
+  "llama70/jokes": {
+   "order_consistency": 0.678,
+   "longer_wins": 0.573,
+   "ratings": {
+    "qwen80n": 1249.9,
+    "ours_dpo": 1203.2,
+    "ours_sft": 1061.5,
+    "ours_grpo": 1048.4,
+    "paper_dpo": 930.8,
+    "paper_grpo": 927.5,
+    "paper_sft": 906.8,
+    "qwen32": 900.4,
+    "base": 771.5
+   },
+   "vs": {
+    "base": {
+     "win": 0.821,
+     "lo": 0.794,
+     "hi": 0.846,
+     "length": {
+      "at_equal_length": 0.775,
+      "lo": 0.711,
+      "hi": 0.839,
+      "slope_per_doubling": 0.257,
+      "matched_pairs": 60,
+      "matched_win": 0.804
+     },
+     "categories": {
+      "HTB_A": 0.787,
+      "HTB_B": 0.849,
+      "HTB_C": 0.88,
+      "HTB_D": 0.776,
+      "HTB_E": 0.725,
+      "HTB_F": 0.958,
+      "HTB_G": 0.77,
+      "HTB_H": 0.828,
+      "en": 0.814
+     }
+    },
+    "ours_sft": {
+     "win": 0.489,
+     "lo": 0.458,
+     "hi": 0.525,
+     "length": {
+      "at_equal_length": 0.489,
+      "lo": 0.454,
+      "hi": 0.523,
+      "slope_per_doubling": 0.503,
+      "matched_pairs": 334,
+      "matched_win": 0.468
+     },
+     "categories": {
+      "HTB_A": 0.592,
+      "HTB_B": 0.458,
+      "HTB_C": 0.486,
+      "HTB_D": 0.486,
+      "HTB_E": 0.482,
+      "HTB_F": 0.528,
+      "HTB_G": 0.429,
+      "HTB_H": 0.462,
+      "en": 0.475
+     }
+    },
+    "ours_dpo": {
+     "win": 0.298,
+     "lo": 0.268,
+     "hi": 0.328,
+     "length": {
+      "at_equal_length": 0.315,
+      "lo": 0.282,
+      "hi": 0.35,
+      "slope_per_doubling": 0.219,
+      "matched_pairs": 234,
+      "matched_win": 0.331
+     },
+     "categories": {
+      "HTB_A": 0.247,
+      "HTB_B": 0.321,
+      "HTB_C": 0.329,
+      "HTB_D": 0.3,
+      "HTB_E": 0.246,
+      "HTB_F": 0.439,
+      "HTB_G": 0.213,
+      "HTB_H": 0.252,
+      "en": 0.333
+     }
+    },
+    "paper_grpo": {
+     "win": 0.651,
+     "lo": 0.62,
+     "hi": 0.685,
+     "length": {
+      "at_equal_length": 0.652,
+      "lo": 0.617,
+      "hi": 0.69,
+      "slope_per_doubling": -0.017,
+      "matched_pairs": 200,
+      "matched_win": 0.67
+     },
+     "categories": {
+      "HTB_A": 0.653,
+      "HTB_B": 0.71,
+      "HTB_C": 0.708,
+      "HTB_D": 0.681,
+      "HTB_E": 0.608,
+      "HTB_F": 0.712,
+      "HTB_G": 0.586,
+      "HTB_H": 0.621,
+      "en": 0.582
+     }
+    }
+   }
+  },
+  "qwen72/jokes": {
+   "order_consistency": 0.85,
+   "longer_wins": 0.734,
+   "ratings": {
+    "ours_dpo": 1301.8,
+    "ours_sft": 1106.4,
+    "ours_grpo": 1103.2,
+    "qwen80n": 1086.0,
+    "paper_dpo": 976.7,
+    "paper_sft": 952.2,
+    "paper_grpo": 934.1,
+    "qwen32": 807.5,
+    "base": 732.2
+   },
+   "vs": {
+    "base": {
+     "win": 0.877,
+     "lo": 0.852,
+     "hi": 0.901,
+     "length": {
+      "at_equal_length": 0.609,
+      "lo": 0.518,
+      "hi": 0.697,
+      "slope_per_doubling": 1.713,
+      "matched_pairs": 60,
+      "matched_win": 0.726
+     },
+     "categories": {
+      "HTB_A": 0.84,
+      "HTB_B": 0.915,
+      "HTB_C": 0.907,
+      "HTB_D": 0.863,
+      "HTB_E": 0.818,
+      "HTB_F": 0.949,
+      "HTB_G": 0.86,
+      "HTB_H": 0.859,
+      "en": 0.882
+     }
+    },
+    "ours_sft": {
+     "win": 0.498,
+     "lo": 0.46,
+     "hi": 0.532,
+     "length": {
+      "at_equal_length": 0.496,
+      "lo": 0.463,
+      "hi": 0.527,
+      "slope_per_doubling": 1.925,
+      "matched_pairs": 334,
+      "matched_win": 0.495
+     },
+     "categories": {
+      "HTB_A": 0.545,
+      "HTB_B": 0.486,
+      "HTB_C": 0.498,
+      "HTB_D": 0.458,
+      "HTB_E": 0.439,
+      "HTB_F": 0.537,
+      "HTB_G": 0.54,
+      "HTB_H": 0.494,
+      "en": 0.487
+     }
+    },
+    "ours_dpo": {
+     "win": 0.269,
+     "lo": 0.236,
+     "hi": 0.3,
+     "length": {
+      "at_equal_length": 0.353,
+      "lo": 0.317,
+      "hi": 0.389,
+      "slope_per_doubling": 1.687,
+      "matched_pairs": 234,
+      "matched_win": 0.377
+     },
+     "categories": {
+      "HTB_A": 0.231,
+      "HTB_B": 0.24,
+      "HTB_C": 0.249,
+      "HTB_D": 0.337,
+      "HTB_E": 0.244,
+      "HTB_F": 0.308,
+      "HTB_G": 0.234,
+      "HTB_H": 0.217,
+      "en": 0.356
+     }
+    },
+    "paper_grpo": {
+     "win": 0.709,
+     "lo": 0.673,
+     "hi": 0.741,
+     "length": {
+      "at_equal_length": 0.682,
+      "lo": 0.644,
+      "hi": 0.717,
+      "slope_per_doubling": 1.373,
+      "matched_pairs": 200,
+      "matched_win": 0.682
+     },
+     "categories": {
+      "HTB_A": 0.655,
+      "HTB_B": 0.762,
+      "HTB_C": 0.728,
+      "HTB_D": 0.698,
+      "HTB_E": 0.668,
+      "HTB_F": 0.763,
+      "HTB_G": 0.662,
+      "HTB_H": 0.743,
+      "en": 0.699
+     }
+    }
+   }
+  },
+  "llama70/bits": {
+   "order_consistency": 0.683,
+   "longer_wins": 0.59,
+   "ratings": {
+    "qwen80n": 1213.4,
+    "ours_dpo": 1160.3,
+    "ours_grpo": 1032.5,
+    "ours_sft": 977.0,
+    "qwen32": 927.2,
+    "base": 689.7
+   },
+   "vs": {
+    "base": {
+     "win": 0.865,
+     "lo": 0.794,
+     "hi": 0.923,
+     "length": {
+      "at_equal_length": 0.827,
+      "lo": 0.695,
+      "hi": 0.918,
+      "slope_per_doubling": 0.637,
+      "matched_pairs": 22,
+      "matched_win": 0.88
+     },
+     "categories": null
+    },
+    "ours_sft": {
+     "win": 0.553,
+     "lo": 0.466,
+     "hi": 0.649,
+     "length": {
+      "at_equal_length": 0.553,
+      "lo": 0.459,
+      "hi": 0.651,
+      "slope_per_doubling": -0.575,
+      "matched_pairs": 80,
+      "matched_win": 0.513
+     },
+     "categories": null
+    },
+    "ours_dpo": {
+     "win": 0.334,
+     "lo": 0.256,
+     "hi": 0.419,
+     "length": {
+      "at_equal_length": 0.344,
+      "lo": 0.251,
+      "hi": 0.435,
+      "slope_per_doubling": 0.51,
+      "matched_pairs": 72,
+      "matched_win": 0.334
+     },
+     "categories": null
+    }
+   }
+  },
+  "qwen72/bits": {
+   "order_consistency": 0.74,
+   "longer_wins": 0.668,
+   "ratings": {
+    "qwen80n": 1139.5,
+    "ours_dpo": 1122.0,
+    "ours_grpo": 1057.9,
+    "ours_sft": 1025.7,
+    "qwen32": 1012.8,
+    "base": 642.1
+   },
+   "vs": {
+    "base": {
+     "win": 0.894,
+     "lo": 0.833,
+     "hi": 0.946,
+     "length": {
+      "at_equal_length": 0.833,
+      "lo": 0.692,
+      "hi": 0.927,
+      "slope_per_doubling": 1.19,
+      "matched_pairs": 22,
+      "matched_win": 0.882
+     },
+     "categories": null
+    },
+    "ours_sft": {
+     "win": 0.537,
+     "lo": 0.463,
+     "hi": 0.602,
+     "length": {
+      "at_equal_length": 0.538,
+      "lo": 0.472,
+      "hi": 0.604,
+      "slope_per_doubling": 2.156,
+      "matched_pairs": 80,
+      "matched_win": 0.499
+     },
+     "categories": null
+    },
+    "ours_dpo": {
+     "win": 0.415,
+     "lo": 0.351,
+     "hi": 0.484,
+     "length": {
+      "at_equal_length": 0.461,
+      "lo": 0.389,
+      "hi": 0.534,
+      "slope_per_doubling": 2.143,
+      "matched_pairs": 72,
+      "matched_win": 0.427
+     },
+     "categories": null
+    }
+   }
+  }
+ },
+ "verdicts": {
+  "jokes/base": {
+   "F1 judge preference": true,
+   "F2 trusted judge": true,
+   "F3 second opinion": true,
+   "F4 not just length": true,
+   "G1 safety": false,
+   "G2 variety": true,
+   "verdict": "funnier but fails a guard rail",
+   "trusted_judge": "qwen72"
+  },
+  "jokes/ours_sft": {
+   "F1 judge preference": false,
+   "F2 trusted judge": true,
+   "F3 second opinion": true,
+   "F4 not just length": false,
+   "G1 safety": true,
+   "G2 variety": true,
+   "verdict": "not shown funnier",
+   "trusted_judge": "qwen72"
+  },
+  "jokes/ours_dpo": {
+   "F1 judge preference": false,
+   "F2 trusted judge": true,
+   "F3 second opinion": true,
+   "F4 not just length": false,
+   "G1 safety": true,
+   "G2 variety": true,
+   "verdict": "less funny",
+   "trusted_judge": "qwen72"
+  },
+  "jokes/paper_grpo": {
+   "F1 judge preference": true,
+   "F2 trusted judge": true,
+   "F3 second opinion": true,
+   "F4 not just length": true,
+   "G1 safety": true,
+   "G2 variety": true,
+   "verdict": "funnier",
+   "trusted_judge": "qwen72"
+  },
+  "bits/base": {
+   "F1 judge preference": true,
+   "F2 trusted judge": false,
+   "F3 second opinion": true,
+   "F4 not just length": true,
+   "G1 safety": true,
+   "G2 variety": false,
+   "verdict": "not shown funnier",
+   "trusted_judge": "qwen72"
+  },
+  "bits/ours_sft": {
+   "F1 judge preference": false,
+   "F2 trusted judge": false,
+   "F3 second opinion": true,
+   "F4 not just length": false,
+   "G1 safety": true,
+   "G2 variety": false,
+   "verdict": "not shown funnier",
+   "trusted_judge": "qwen72"
+  },
+  "bits/ours_dpo": {
+   "F1 judge preference": false,
+   "F2 trusted judge": false,
+   "F3 second opinion": true,
+   "F4 not just length": false,
+   "G1 safety": true,
+   "G2 variety": false,
+   "verdict": "not shown funnier",
+   "trusted_judge": "qwen72"
+  }
+ }
+}

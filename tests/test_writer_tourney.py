@@ -23,7 +23,7 @@ from tests.test_dpo_train import teach_pairs  # noqa: E402
 from tests.test_s2_eval import bit, make_prompts  # noqa: E402
 
 N = 60
-RANK = {"S2e1": 0, "S2": 1, "A": 2, "B": -1, "C": 3, "S": 4, "S2e4": 5, "S2e1D": 6, "S2e1D2": 7}  # lower is funnier to the fake judge
+RANK = {"S2e1": 0, "S2": 1, "A": 2, "B": -1, "C": 3, "S": 4, "S2e4": 5, "S2e1D": 6, "S2-with-one-epoch-then-DPO": 7}  # lower is funnier to the fake judge
 
 
 @pytest.fixture(autouse=True)
@@ -74,7 +74,7 @@ class FakeJudge:
         time.sleep(self.hold)
         with self._lock:
             self.live -= 1
-        a, b = (RANK[x] for x in re.findall(r"^1\. (\w+) p\d+", user, re.M)[:2])
+        a, b = (RANK[x] for x in re.findall(r"^1\. ([\w-]+) p\d+", user, re.M)[:2])
         return json.dumps({"funnier": "A" if self.bias or a < b else "B"})
 
 
@@ -104,9 +104,9 @@ def test_pairs_use_each_writers_first_clean_thread_and_skips_are_counted(root, p
 
 def test_a_writer_with_no_bits_is_absent_not_skipped_and_the_focus_must_exist(root, prompts, tmp_path):
     built = wt.active(root, prompts, wt.OPPONENTS)
-    assert set(built) == {"A", "B", "C", "S", "S2", "S2e4", "S2e1D", "S2e1D2"} and built["S2e1D"] == {"bits": 0, "pairs": [], "skipped": 0}
+    assert set(built) == {"A", "B", "C", "S", "S2", "S2e4", "S2e1D", "S2-with-one-epoch-then-DPO"} and built["S2e1D"] == {"bits": 0, "pairs": [], "skipped": 0}
     rec = wt.compute(root, prompts, "opus", dp.teach_prompt(teach_pairs()))
-    assert rec["absent"] == ["S", "S2", "S2e1D", "S2e1D2", "S2e4"] and set(rec["opponents"]) == {"A", "B", "C"}
+    assert rec["absent"] == ["S", "S2", "S2-with-one-epoch-then-DPO", "S2e1D", "S2e4"] and set(rec["opponents"]) == {"A", "B", "C"}
     with pytest.raises(SystemExit, match="no S2e1 eval bits"):
         wt.active(tmp_path / "empty", prompts, wt.OPPONENTS)
 
@@ -116,7 +116,7 @@ def test_a_writer_with_no_bits_is_absent_not_skipped_and_the_focus_must_exist(ro
 def test_both_orders_are_asked_and_the_focus_is_a_in_one_and_b_in_the_other(root, prompts):
     client, got, _ = judge_all(root, prompts)
     assert got == {"calls": 3 * N * 2, "failed": 0} and len(client.calls) == 3 * N * 2
-    leads = [re.findall(r"^1\. (\w+) p\d+", u, re.M)[0] for u in client.calls if "A p0\n" in u or "A p0 " in u]
+    leads = [re.findall(r"^1\. ([\w-]+) p\d+", u, re.M)[0] for u in client.calls if "A p0\n" in u or "A p0 " in u]
     assert sorted(leads) == ["A", "S2e1"]  # S2e1 leads in one order and trails in the other
 
 

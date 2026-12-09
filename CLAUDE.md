@@ -37,6 +37,10 @@ the point, one idea per sentence, no jargon a teammate would have to look up, no
 committing. Agent-only working records (full evidence, numbers, option-by-option reasoning) go under `docs/agent/`
 and nowhere else; human docs link to them instead of copying detail in.
 
+**No jargon, ever (Tingyu, 2026-12-06).** In chat answers and every doc, never use jargon or odd words
+(e.g. "horizon-dependent", "paired CI", "ceiling", "prize"). Say it in everyday words: "the prior helps in the
+first few shows, then stops mattering". If a technical term can't be avoided, explain it in plain words the first time.
+
 ## Measure before cut (every decision, every agent)
 
 Applies to adopting, rejecting, keeping or cutting anything. If a choice has no measurement, write

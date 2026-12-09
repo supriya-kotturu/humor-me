@@ -1,6 +1,6 @@
 """Exp 49 (D-139): rank S2e1 against every other writer with a Claude judge, since the user dropped all human votes (2026-12-04).
 
-A star tournament: S2e1 against each of A, B, C, S, S2, S2e4 (and S2e1D and S2e1D2, DPO epochs 1 and 2, once their bits exist) on S2's 60 eval prompts. Per prompt each
+A star tournament: S2e1 against each of A, B, C, S, S2, S2e4 (and S2e1D and S2-with-one-epoch-then-DPO, DPO epochs 1 and 2, once their bits exist) on S2's 60 eval prompts. Per prompt each
 writer's first clean thread (the bench's rule, `s2_eval.first_thread`); a prompt where either writer has none is skipped and counted.
 The judge is Exp 37's, call for call: the same system prompt, the 60 teach pairs from the user's ranking, the same schema and the same
 digest, both orders. A pair counts only when both orders name the same writer; the rest are "inconsistent". Reported results, no
@@ -39,7 +39,7 @@ from sim import s2_eval as se  # noqa: E402
 from sim.evaluate_safety import wilson  # noqa: E402
 
 FOCUS = "S2e1"
-OPPONENTS = ("A", "B", "C", "S", "S2", "S2e4", "S2e1D", "S2e1D2")  # the DPO writers may be missing (D-137 builds them later)
+OPPONENTS = ("A", "B", "C", "S", "S2", "S2e4", "S2e1D", "S2-with-one-epoch-then-DPO")  # the DPO writers may be missing (D-137 builds them later)
 NAMES = {"opus": "writer_tourney", "haiku": "writer_tourney_haiku"}
 MAX_WORKERS = 4  # laptop memory: parallel jobs OOM-crashed everything before
 OPUS_COST_PER_CALL = 0.91 / 120  # Exp 37's bill: 120 Opus calls, $0.91, teach prefix cached

@@ -1,7 +1,7 @@
 """Exp 50 (D-141): a round robin among eight writers, ranked by one Bradley-Terry strength each, judged by Opus.
 
 Exp 49 (`sim/writer_tourney.py`) was a star: S2e1 played everyone, so the others never met and no order among them existed. Here all 28
-pairings of A, B, C, S, S2, S2e1, S2e4 and S2e1D2 are played. The 7 pairings with S2e1 reuse Exp 49's cached Opus answers (same pair
+pairings of A, B, C, S, S2, S2e1, S2e4 and S2-with-one-epoch-then-DPO are played. The 7 pairings with S2e1 reuse Exp 49's cached Opus answers (same pair
 dicts, same cache keys, no new call). The 21 others use 30 eval prompts each: the prompts where both writers have a clean first thread
 (`s2_eval.first_thread`), shuffled with a seed taken from the pairing, first 30. S2e1D is dropped (73% safe threads, 67% repeated openers).
 The judge is Exp 49's call for call: same directory, same `judge_user`, both orders, a pair counts only when both orders agree.
@@ -41,7 +41,7 @@ from sim.evaluate_safety import wilson  # noqa: E402
 
 NAME = "writer_elo"
 FOCUS = wt.FOCUS  # the anchor: theta = 0
-LABELS = ("A", "B", "C", "S", "S2", "S2e1", "S2e4", "S2e1D2")  # also the order that decides who is "mine" in a new pairing
+LABELS = ("A", "B", "C", "S", "S2", "S2e1", "S2e4", "S2-with-one-epoch-then-DPO")  # also the order that decides who is "mine" in a new pairing
 N_PROMPTS = 30
 SEED_TAG = "elo-v1"
 N_BOOT = 2000

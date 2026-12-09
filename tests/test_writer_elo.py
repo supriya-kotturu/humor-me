@@ -23,14 +23,14 @@ from tests.test_s2_eval import make_prompts  # noqa: E402
 from tests.test_writer_tourney import FakeJudge, put  # noqa: E402
 
 N = 60
-RANK = {"A": 3, "B": -1, "C": 4, "S": 5, "S2": 2, "S2e1": 0, "S2e4": 6, "S2e1D2": -2}  # lower is funnier to the fake judge
+RANK = {"A": 3, "B": -1, "C": 4, "S": 5, "S2": 2, "S2e1": 0, "S2e4": 6, "S2-with-one-epoch-then-DPO": -2}  # lower is funnier to the fake judge
 
 
 class RankJudge(FakeJudge):
     def chat(self, system, user, *, json_reply=False, validate=None, **kw):
         with self._lock:
             self.calls.append(user)
-        a, b = (RANK[x] for x in re.findall(r"^1\. (\w+) p\d+", user, re.M)[:2])
+        a, b = (RANK[x] for x in re.findall(r"^1\. ([\w-]+) p\d+", user, re.M)[:2])
         return json.dumps({"funnier": "A" if a < b else "B"})
 
 
@@ -142,7 +142,7 @@ def test_new_pairings_sample_30_deterministically_and_only_prompts_with_both_thr
 
 
 def test_s2e1_pairings_are_exp49s_pairs_exactly_so_the_cache_hits(root, prompts):
-    for o in ("A", "S2e1D2"):
+    for o in ("A", "S2-with-one-epoch-then-DPO"):
         mine = we.build_pairing(root, prompts, o, "S2e1") if o < "S2e1" else we.build_pairing(root, prompts, "S2e1", o)
         old = wt.build_pairs(root, prompts, o)
         assert mine["reused"] and mine["mine"] == "S2e1" and mine["theirs"] == o and len(mine["pairs"]) == N

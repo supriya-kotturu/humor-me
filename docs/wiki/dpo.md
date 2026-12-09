@@ -97,7 +97,7 @@ DPO on S2e1 with Haiku's picks: 3,229 training pairs, 3 passes, 2 h 33 min. This
 
 - **Held-out loss is lowest after pass 2** (0.490) and rises after pass 3 (0.521): the third pass overfits.
 - **Agreement with Haiku on held-out pairs is 75% to 77% on every pass**, a tie within the noise.
-- **The preferred bits drop more than the gap grows, on every pass.** Like B, it wins mostly by pushing both bits down. The rule fixed before training then takes pass 1 (S2e1D). Pass 2 is merged too (S2e1D2), to check whether the pass matters.
+- **The preferred bits drop more than the gap grows, on every pass.** Like B, it wins mostly by pushing both bits down. The rule fixed before training then takes pass 1 (S2e1D). Pass 2 is merged too (S2-with-one-epoch-then-DPO), to check whether the pass matters.
 
 ![S2e1D's held-out scores after each pass](../../reports/figures/dpo/dpo-S2e1D-epochs.png)
 

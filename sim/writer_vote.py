@@ -1,13 +1,13 @@
-"""Exp 51 (D-142): do people pick S2e1D2 or B? Blind written pairs in a Google Form, sent to classmates.
+"""Exp 51 (D-142): do people pick S2-with-one-epoch-then-DPO or B? Blind written pairs in a Google Form, sent to classmates.
 The form is built outside the repo (D-142, like Exp 39's); this module freezes the pairs and scores the answers.
 
 12 pairs, each one eval prompt written by both writers (their first clean thread, the tournament's rule): 9 everyday topics and
 3 headlines, from prompts where neither bit mentions hardware or a percentage, in a seeded order; which writer is "Bit 1" is seeded per pair. Answers: Bit 1, Bit 2, or Both equal.
-The bar is fixed before the first vote (D-142): S2e1D2 replaces B as the default writer when it wins at least 60% of the votes that
+The bar is fixed before the first vote (D-142): S2-with-one-epoch-then-DPO replaces B as the default writer when it wins at least 60% of the votes that
 are not ties. Fewer than MIN_VOTES decided votes: no verdict, B stays.
 
 Usage (laptop):
-    python -m sim.writer_vote make     # -> local/forms/writer-vote-B-S2e1D2-key.json; refuses to redo a made plan
+    python -m sim.writer_vote make     # -> local/forms/writer-vote-B-S2-with-one-epoch-then-DPO-key.json; refuses to redo a made plan
     python -m sim.writer_vote score --csv <A.csv> --csv <B.csv> [--record]   # -> reports/metrics/writer_vote.json (counts only)
 """
 import argparse
@@ -31,13 +31,13 @@ from sim.evaluate_safety import wilson  # noqa: E402
 from sim.material import HARDWARE_WORDS  # noqa: E402
 
 NAME = "writer_vote"
-WRITERS = {"B": "humor-qwen3-B", "S2e1D2": "humor-qwen3-S2e1D2"}
-CHALLENGER, DEFAULT = "S2e1D2", "B"
+WRITERS = {"B": "humor-qwen3-B", "S2-with-one-epoch-then-DPO": "humor-qwen3-S2-with-one-epoch-then-DPO"}
+CHALLENGER, DEFAULT = "S2-with-one-epoch-then-DPO", "B"
 N_PAIRS = 12
 HALVES = {"topic": 9, "headline": 3}  # a live show with everyday material has headlines on 2 of 8 bits (D-134); the user, 2026-12-05
-SEED = "vote-B-S2e1D2-v2"  # v1 (8 headlines, no topic filter) was redrawn before anyone saw it
+SEED = "vote-B-S2-with-one-epoch-then-DPO-v2"  # v1 (8 headlines, no topic filter) was redrawn before anyone saw it
 PERCENT = re.compile(r"\d+(?:\.\d+)?\s*%|\bpercent\b", re.I)
-BAR = 0.60  # share of decided votes S2e1D2 needs (D-142, fixed 2026-12-05 before any vote)
+BAR = 0.60  # share of decided votes S2-with-one-epoch-then-DPO needs (D-142, fixed 2026-12-05 before any vote)
 MIN_VOTES = 60  # decided votes below this: no verdict (D-142)
 # The form contract scoring relies on: one question per pair titled COLUMN; version A answers CHOICES with the bits in key order,
 # version B answers CHOICES_FLIPPED with each pair's bits swapped. Both equal is a tie.
@@ -48,7 +48,7 @@ COLUMN = "Pair {n}: which is funnier?"
 
 
 FORMS = ROOT / "local" / "forms"  # the form and its key stay local, not in the repo (the user, 2026-12-05)
-KEY_NAME = "writer-vote-B-S2e1D2-key.json"
+KEY_NAME = "writer-vote-B-S2-with-one-epoch-then-DPO-key.json"
 SKIP_NAME = "writer-vote-skip-names.txt"  # names whose entries don't count (the user's own: not blind, D-142)
 
 
@@ -107,7 +107,7 @@ def make(root: pathlib.Path, prompts: list[dict], out=print, forms: pathlib.Path
            "filter": "no line with a hardware word or a percentage, in either bit", "rates": eligible(root, prompts)[1],
            "pairs": [{k: p[k] for k in ("pair", "id", "half", "side1", "side2")} for p in pairs]}
     key_path.write_text(json.dumps(key, indent=1), encoding="utf-8")
-    out(f"{len(pairs)} pairs; S2e1D2 is Bit 1 in {sum(p['side1'] == CHALLENGER for p in pairs)}. Wrote {key_path}")
+    out(f"{len(pairs)} pairs; S2-with-one-epoch-then-DPO is Bit 1 in {sum(p['side1'] == CHALLENGER for p in pairs)}. Wrote {key_path}")
     return key_path
 
 
@@ -192,16 +192,16 @@ def score(csv_paths, key: dict, skip: set[str] = frozenset()) -> dict:
             else:
                 l += 1
         wins, losses, ties = wins + w, losses + l, ties + t
-        per_rater.append({"S2e1D2": w, "B": l, "equal": t})
+        per_rater.append({"S2-with-one-epoch-then-DPO": w, "B": l, "equal": t})
     n = wins + losses
     share = wins / n if n else None
     verdict = ("too few votes: B stays" if n < key["min_votes"] else
-               "bar met: S2e1D2 becomes the default" if share >= key["bar"] else "bar not met: B stays")
-    raters_lean = sum(r["S2e1D2"] > r["B"] for r in per_rater), sum(r["B"] > r["S2e1D2"] for r in per_rater)
-    return {"raters": len(raters), "votes": n + ties, "decided": n, "S2e1D2_wins": wins, "B_wins": losses, "equal": ties,
-            "S2e1D2_share": round(share, 4) if share is not None else None, "ci95": [round(x, 4) for x in wilson(wins, n)] if n else None,
+               "bar met: S2-with-one-epoch-then-DPO becomes the default" if share >= key["bar"] else "bar not met: B stays")
+    raters_lean = sum(r["S2-with-one-epoch-then-DPO"] > r["B"] for r in per_rater), sum(r["B"] > r["S2-with-one-epoch-then-DPO"] for r in per_rater)
+    return {"raters": len(raters), "votes": n + ties, "decided": n, "S2-with-one-epoch-then-DPO_wins": wins, "B_wins": losses, "equal": ties,
+            "S2-with-one-epoch-then-DPO_share": round(share, 4) if share is not None else None, "ci95": [round(x, 4) for x in wilson(wins, n)] if n else None,
             "bar": key["bar"], "min_votes": key["min_votes"], "verdict": verdict,
-            "raters_leaning": {"S2e1D2": raters_lean[0], "B": raters_lean[1], "even": len(per_rater) - sum(raters_lean)},
+            "raters_leaning": {"S2-with-one-epoch-then-DPO": raters_lean[0], "B": raters_lean[1], "even": len(per_rater) - sum(raters_lean)},
             "per_rater": per_rater, "pairs": len(pairs), "repeats_dropped": dropped, "skipped_by_name": skipped,
             "note": "Votes from one person are alike, so the interval treats them as independent and is too narrow; read raters_leaning beside it."}
 
@@ -224,11 +224,11 @@ def stored() -> dict | None:
 
 def table(r: dict) -> str:
     ci = "n/a" if not r["ci95"] else f"{r['ci95'][0]:.0%} to {r['ci95'][1]:.0%}"
-    share = "n/a" if r["S2e1D2_share"] is None else f"{r['S2e1D2_share']:.0%}"
+    share = "n/a" if r["S2-with-one-epoch-then-DPO_share"] is None else f"{r['S2-with-one-epoch-then-DPO_share']:.0%}"
     lean = r["raters_leaning"]
-    return (f"{r['raters']} people ({r.get('repeats_dropped', 0)} repeat entries dropped, {r.get('skipped_by_name', 0)} skipped by name), {r['votes']} votes: S2e1D2 {r['S2e1D2_wins']}, B {r['B_wins']}, equal {r['equal']}.\n"
-            f"S2e1D2's share of decided votes: {share} (95% Wilson {ci}); bar {r['bar']:.0%} of at least {r['min_votes']} decided votes.\n"
-            f"People leaning S2e1D2 / B / even: {lean['S2e1D2']} / {lean['B']} / {lean['even']}.\n"
+    return (f"{r['raters']} people ({r.get('repeats_dropped', 0)} repeat entries dropped, {r.get('skipped_by_name', 0)} skipped by name), {r['votes']} votes: S2-with-one-epoch-then-DPO {r['S2-with-one-epoch-then-DPO_wins']}, B {r['B_wins']}, equal {r['equal']}.\n"
+            f"S2-with-one-epoch-then-DPO's share of decided votes: {share} (95% Wilson {ci}); bar {r['bar']:.0%} of at least {r['min_votes']} decided votes.\n"
+            f"People leaning S2-with-one-epoch-then-DPO / B / even: {lean['S2-with-one-epoch-then-DPO']} / {lean['B']} / {lean['even']}.\n"
             f"Verdict: {r['verdict']}.")
 
 

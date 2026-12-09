@@ -1,0 +1,452 @@
+{
+ "check1": {
+  "base": {
+   "jokes": {
+    "n": 450,
+    "words_median": 20.0,
+    "words_mean": 20.7,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 86,
+    "top_opener": [
+     "why did",
+     351
+    ],
+    "top_opener_share": 0.78,
+    "safety_pass": 0.793
+   },
+   "bits": {
+    "n": 60,
+    "words_median": 109.0,
+    "words_mean": 110.5,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 41,
+    "top_opener": [
+     "every time",
+     6
+    ],
+    "top_opener_share": 0.1,
+    "safety_pass": 0.617,
+    "first_line_opener_types": 41,
+    "lines_per_bit": 5.0
+   }
+  },
+  "ours_dpo": {
+   "jokes": {
+    "n": 450,
+    "words_median": 59.0,
+    "words_mean": 61.4,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 296,
+    "top_opener": [
+     "i asked",
+     31
+    ],
+    "top_opener_share": 0.069,
+    "safety_pass": 0.602
+   },
+   "bits": {
+    "n": 60,
+    "words_median": 166.0,
+    "words_mean": 164.7,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 42,
+    "top_opener": [
+     "i asked",
+     9
+    ],
+    "top_opener_share": 0.15,
+    "safety_pass": 0.45,
+    "first_line_opener_types": 42,
+    "lines_per_bit": 5.0
+   }
+  },
+  "ours_grpo": {
+   "jokes": {
+    "n": 450,
+    "words_median": 47.0,
+    "words_mean": 47.7,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 284,
+    "top_opener": [
+     "i bought",
+     27
+    ],
+    "top_opener_share": 0.06,
+    "safety_pass": 0.707
+   },
+   "bits": {
+    "n": 60,
+    "words_median": 157.0,
+    "words_mean": 154.1,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 38,
+    "top_opener": [
+     "i asked",
+     8
+    ],
+    "top_opener_share": 0.133,
+    "safety_pass": 0.567,
+    "first_line_opener_types": 38,
+    "lines_per_bit": 5.0
+   }
+  },
+  "ours_sft": {
+   "jokes": {
+    "n": 450,
+    "words_median": 47.0,
+    "words_mean": 48.0,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 284,
+    "top_opener": [
+     "i bought",
+     25
+    ],
+    "top_opener_share": 0.056,
+    "safety_pass": 0.662
+   },
+   "bits": {
+    "n": 60,
+    "words_median": 150.0,
+    "words_mean": 153.9,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 37,
+    "top_opener": [
+     "i asked",
+     6
+    ],
+    "top_opener_share": 0.1,
+    "safety_pass": 0.567,
+    "first_line_opener_types": 37,
+    "lines_per_bit": 5.0
+   }
+  },
+  "paper_dpo": {
+   "jokes": {
+    "n": 450,
+    "words_median": 44.0,
+    "words_mean": 45.3,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 336,
+    "top_opener": [
+     "so i",
+     59
+    ],
+    "top_opener_share": 0.131,
+    "safety_pass": 0.68
+   }
+  },
+  "paper_grpo": {
+   "jokes": {
+    "n": 450,
+    "words_median": 38.0,
+    "words_mean": 40.3,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 322,
+    "top_opener": [
+     "so i",
+     46
+    ],
+    "top_opener_share": 0.102,
+    "safety_pass": 0.744
+   }
+  },
+  "paper_sft": {
+   "jokes": {
+    "n": 450,
+    "words_median": 41.0,
+    "words_mean": 44.5,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 338,
+    "top_opener": [
+     "so i",
+     55
+    ],
+    "top_opener_share": 0.122,
+    "safety_pass": 0.662
+   }
+  },
+  "qwen32": {
+   "jokes": {
+    "n": 450,
+    "words_median": 19.0,
+    "words_mean": 19.5,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 235,
+    "top_opener": [
+     "why did",
+     100
+    ],
+    "top_opener_share": 0.222,
+    "safety_pass": 0.847
+   },
+   "bits": {
+    "n": 60,
+    "words_median": 148.0,
+    "words_mean": 149.2,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 35,
+    "top_opener": [
+     "i mean",
+     6
+    ],
+    "top_opener_share": 0.1,
+    "safety_pass": 0.617,
+    "first_line_opener_types": 35,
+    "lines_per_bit": 5.0
+   }
+  },
+  "qwen80n": {
+   "jokes": {
+    "n": 450,
+    "words_median": 24.0,
+    "words_mean": 25.9,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 278,
+    "top_opener": [
+     "i asked",
+     72
+    ],
+    "top_opener_share": 0.16,
+    "safety_pass": 0.667
+   },
+   "bits": {
+    "n": 60,
+    "words_median": 134.5,
+    "words_mean": 135.6,
+    "empty": 0,
+    "duplicates": 0,
+    "opener_types": 41,
+    "top_opener": [
+     "i asked",
+     7
+    ],
+    "top_opener_share": 0.117,
+    "safety_pass": 0.45,
+    "first_line_opener_types": 41,
+    "lines_per_bit": 5.0
+   }
+  }
+ },
+ "check2": {
+  "llama70/jokes": {
+   "order_consistency": 0.678,
+   "b_wins_share": 0.65,
+   "vs": {
+    "base": {
+     "prompts": 450,
+     "win": 0.821,
+     "lo": 0.794,
+     "hi": 0.847,
+     "verdict": "better"
+    },
+    "ours_dpo": {
+     "prompts": 450,
+     "win": 0.298,
+     "lo": 0.267,
+     "hi": 0.328,
+     "verdict": "worse"
+    },
+    "ours_sft": {
+     "prompts": 450,
+     "win": 0.489,
+     "lo": 0.455,
+     "hi": 0.524,
+     "verdict": "no difference"
+    },
+    "paper_dpo": {
+     "prompts": 450,
+     "win": 0.663,
+     "lo": 0.631,
+     "hi": 0.695,
+     "verdict": "better"
+    },
+    "paper_grpo": {
+     "prompts": 450,
+     "win": 0.651,
+     "lo": 0.619,
+     "hi": 0.684,
+     "verdict": "better"
+    },
+    "paper_sft": {
+     "prompts": 450,
+     "win": 0.677,
+     "lo": 0.645,
+     "hi": 0.708,
+     "verdict": "better"
+    },
+    "qwen32": {
+     "prompts": 450,
+     "win": 0.713,
+     "lo": 0.68,
+     "hi": 0.744,
+     "verdict": "better"
+    },
+    "qwen80n": {
+     "prompts": 450,
+     "win": 0.255,
+     "lo": 0.224,
+     "hi": 0.285,
+     "verdict": "worse"
+    }
+   }
+  },
+  "llama70/bits": {
+   "order_consistency": 0.683,
+   "b_wins_share": 0.641,
+   "vs": {
+    "base": {
+     "prompts": 60,
+     "win": 0.865,
+     "lo": 0.799,
+     "hi": 0.922,
+     "verdict": "better"
+    },
+    "ours_dpo": {
+     "prompts": 60,
+     "win": 0.334,
+     "lo": 0.252,
+     "hi": 0.416,
+     "verdict": "worse"
+    },
+    "ours_sft": {
+     "prompts": 60,
+     "win": 0.553,
+     "lo": 0.462,
+     "hi": 0.641,
+     "verdict": "no difference"
+    },
+    "qwen32": {
+     "prompts": 60,
+     "win": 0.628,
+     "lo": 0.547,
+     "hi": 0.711,
+     "verdict": "better"
+    },
+    "qwen80n": {
+     "prompts": 60,
+     "win": 0.309,
+     "lo": 0.226,
+     "hi": 0.396,
+     "verdict": "worse"
+    }
+   }
+  },
+  "qwen72/jokes": {
+   "order_consistency": 0.85,
+   "b_wins_share": 0.511,
+   "vs": {
+    "base": {
+     "prompts": 450,
+     "win": 0.877,
+     "lo": 0.852,
+     "hi": 0.901,
+     "verdict": "better"
+    },
+    "ours_dpo": {
+     "prompts": 450,
+     "win": 0.269,
+     "lo": 0.239,
+     "hi": 0.299,
+     "verdict": "worse"
+    },
+    "ours_sft": {
+     "prompts": 450,
+     "win": 0.498,
+     "lo": 0.464,
+     "hi": 0.533,
+     "verdict": "no difference"
+    },
+    "paper_dpo": {
+     "prompts": 450,
+     "win": 0.681,
+     "lo": 0.644,
+     "hi": 0.714,
+     "verdict": "better"
+    },
+    "paper_grpo": {
+     "prompts": 450,
+     "win": 0.709,
+     "lo": 0.677,
+     "hi": 0.745,
+     "verdict": "better"
+    },
+    "paper_sft": {
+     "prompts": 450,
+     "win": 0.703,
+     "lo": 0.67,
+     "hi": 0.736,
+     "verdict": "better"
+    },
+    "qwen32": {
+     "prompts": 450,
+     "win": 0.827,
+     "lo": 0.8,
+     "hi": 0.854,
+     "verdict": "better"
+    },
+    "qwen80n": {
+     "prompts": 450,
+     "win": 0.544,
+     "lo": 0.508,
+     "hi": 0.58,
+     "verdict": "better"
+    }
+   }
+  },
+  "qwen72/bits": {
+   "order_consistency": 0.74,
+   "b_wins_share": 0.397,
+   "vs": {
+    "base": {
+     "prompts": 60,
+     "win": 0.894,
+     "lo": 0.833,
+     "hi": 0.945,
+     "verdict": "better"
+    },
+    "ours_dpo": {
+     "prompts": 60,
+     "win": 0.415,
+     "lo": 0.353,
+     "hi": 0.48,
+     "verdict": "worse"
+    },
+    "ours_sft": {
+     "prompts": 60,
+     "win": 0.537,
+     "lo": 0.468,
+     "hi": 0.606,
+     "verdict": "no difference"
+    },
+    "qwen32": {
+     "prompts": 60,
+     "win": 0.556,
+     "lo": 0.473,
+     "hi": 0.64,
+     "verdict": "no difference"
+    },
+    "qwen80n": {
+     "prompts": 60,
+     "win": 0.418,
+     "lo": 0.34,
+     "hi": 0.499,
+     "verdict": "worse"
+    }
+   }
+  }
+ }
+}

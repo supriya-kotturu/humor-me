@@ -23,7 +23,7 @@ ENV = ("JOKE_SOURCE", "GENERATOR", "JOKE_WRITER_PROVIDER", "JOKE_WRITER_MODEL", 
        "SAFETY_CHECK_PROVIDER", "SAFETY_CHECK_MODEL", "GEMINI_BASE_URL")
 B, A, C = "humor-qwen3-B", "qwen3:4b-instruct", "humor-qwen3-C"
 S, S2, S2E1, S2E4 = "humor-qwen3-S", "humor-qwen3-S2", "humor-qwen3-S2e1", "humor-qwen3-S2e4"
-S2E1D2 = "humor-qwen3-S2e1D2"
+S2_WITH_ONE_EPOCH_THEN_DPO = "humor-qwen3-S2-with-one-epoch-then-DPO"
 
 
 @pytest.fixture
@@ -41,7 +41,7 @@ def local(env):
 
 
 def test_the_list_and_its_order_are_the_users():
-    assert [m for m, _ in writers.CHOICES] == [B, S2E1D2, S2, S2E4, A, C, S, S2E1]
+    assert [m for m, _ in writers.CHOICES] == [B, S2_WITH_ONE_EPOCH_THEN_DPO, S2, S2E4, A, C, S, S2E1]
     assert writers.CHOICES[0][1].startswith("B: trained")
 
 
@@ -54,7 +54,7 @@ def test_default_is_the_env_writer_when_offered_else_b(env, named, want):
 
 def test_resolve_takes_none_a_choice_and_refuses_the_rest(env):
     assert writers.resolve(None) == writers.resolve("") == B
-    assert [writers.resolve(m) for m, _ in writers.CHOICES] == [B, S2E1D2, S2, S2E4, A, C, S, S2E1]
+    assert [writers.resolve(m) for m, _ in writers.CHOICES] == [B, S2_WITH_ONE_EPOCH_THEN_DPO, S2, S2E4, A, C, S, S2E1]
     with pytest.raises(ValueError, match="unknown writer"):
         writers.resolve("bonsai-2:4b")
 
@@ -85,7 +85,7 @@ def test_listing_marks_what_ollama_has_and_keeps_the_order(local):
     got = writers.listing(http)
     assert urls == ["http://127.0.0.1:11434/api/tags"]
     assert got["enabled"] and got["default"] == B and "error" not in got
-    assert [(w["model"], w["installed"]) for w in got["writers"]] == [(B, True), (S2E1D2, False), (S2, False), (S2E4, False), (A, True), (C, False), (S, False), (S2E1, False)]
+    assert [(w["model"], w["installed"]) for w in got["writers"]] == [(B, True), (S2_WITH_ONE_EPOCH_THEN_DPO, False), (S2, False), (S2E4, False), (A, True), (C, False), (S, False), (S2E1, False)]
 
 
 def test_an_unreachable_ollama_lists_every_writer_as_not_installed(local):

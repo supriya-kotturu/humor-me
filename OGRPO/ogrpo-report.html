@@ -1,0 +1,328 @@
+<title>Is O-GRPO Funnier?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column, a verdict banner, then evidence sections; charts and tables scroll inside their own boxes. */
+:root {
+  --bg: #f5f6f8;
+  --panel: #ffffff;
+  --ink: #1d2230;
+  --muted: #5d6577;
+  --rule: #dfe2e9;
+  --spot: #b66a0c;
+  --spot-soft: #f6e7d2;
+  --good: #1f7a4d;
+  --good-soft: #dcefe4;
+  --bad: #b23a3a;
+  --bad-soft: #f5dede;
+  --flat: #6b7282;
+  --flat-soft: #e8eaef;
+  --judgeA: #3b5ba9;
+  --judgeB: #b66a0c;
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
+  --body: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14171f; --panel: #1c2029; --ink: #e7e9ee; --muted: #a2a9b8; --rule: #2e3340;
+    --spot: #e9a24a; --spot-soft: #3a2c19; --good: #5cc28f; --good-soft: #17352a; --bad: #ec7b7b; --bad-soft: #3d1f22;
+    --flat: #a2a9b8; --flat-soft: #262b36; --judgeA: #8ea9ec; --judgeB: #e9a24a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14171f; --panel: #1c2029; --ink: #e7e9ee; --muted: #a2a9b8; --rule: #2e3340;
+  --spot: #e9a24a; --spot-soft: #3a2c19; --good: #5cc28f; --good-soft: #17352a; --bad: #ec7b7b; --bad-soft: #3d1f22;
+  --flat: #a2a9b8; --flat-soft: #262b36; --judgeA: #8ea9ec; --judgeB: #e9a24a; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.55; }
+.wrap { max-width: 920px; margin: 0 auto; padding-inline: 20px; padding-block: 40px 72px; display: grid; gap: 48px; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.15; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.1rem, 5vw, 3.2rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.55rem; font-weight: 700; }
+h3 { font-size: 1.1rem; font-weight: 500; }
+p { margin: 0; max-width: 66ch; }
+section { display: grid; gap: 16px; min-width: 0; }
+.eyebrow { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--spot); }
+.muted { color: var(--muted); }
+.small { font-size: 0.88rem; }
+header { display: grid; gap: 14px; }
+.answer { background: var(--panel); border: 1px solid var(--rule); border-left: 6px solid var(--spot); border-radius: 6px; padding: 20px 22px; display: grid; gap: 10px; }
+.answer strong { font-family: var(--display); font-size: 1.35rem; font-weight: 700; }
+ul.points { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 66ch; }
+.scroll { overflow-x: auto; min-width: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; white-space: nowrap; }
+td.num, th.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chip { display: inline-block; font-family: var(--mono); font-size: 0.72rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.chip.pass { background: var(--good-soft); color: var(--good); }
+.chip.fail { background: var(--bad-soft); color: var(--bad); }
+.chip.flat { background: var(--flat-soft); color: var(--flat); }
+.chip.spot { background: var(--spot-soft); color: var(--spot); }
+.code { font-family: var(--mono); font-size: 0.85rem; }
+.panel { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 16px; min-width: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-family: var(--mono); font-size: 0.78rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.swatch { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.tabs button { font-family: var(--mono); font-size: 0.8rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); cursor: pointer; }
+.tabs button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.tabs button:focus-visible { outline: 2px solid var(--spot); outline-offset: 2px; }
+svg text { font-family: var(--mono); font-size: 11px; fill: var(--muted); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.bars { display: grid; gap: 6px; }
+.bar { display: grid; grid-template-columns: 9.5em 1fr 4.2em; align-items: center; gap: 8px; font-family: var(--mono); font-size: 0.8rem; }
+.bar .track { height: 12px; background: var(--flat-soft); border-radius: 3px; position: relative; overflow: hidden; }
+.bar .fill { position: absolute; inset: 0 auto 0 0; background: var(--flat); border-radius: 3px; }
+.bar.hi .fill { background: var(--spot); }
+.bar .v { text-align: right; font-variant-numeric: tabular-nums; }
+.heat td.cell { text-align: center; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+footer { border-top: 1px solid var(--rule); padding-top: 18px; display: grid; gap: 8px; }
+@media (max-width: 520px) { body { font-size: 16px; } .bar { grid-template-columns: 7.5em 1fr 3.8em; } }
+@media (prefers-reduced-motion: no-preference) { .tabs button { transition: background 0.15s; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">humor-me · writer training · Dec 2026</div>
+    <h1>Is O-GRPO funnier?</h1>
+    <p class="muted">O-GRPO is the HumorGen paper's last training step. It trains more on jokes an AI judge ranked high within their group. We tested the copy trained on Explorer on Nov 30, starting from Qwen2.5-7B, against the base model, SFT and DPO, on 450 one-line jokes and 60 robot stand-up bits.</p>
+    <div class="answer">
+      <strong>No. It is no funnier than SFT, and DPO beats it.</strong>
+      <ul class="points">
+        <li>Against SFT, both AI judges call it a tie: <span id="ans-sft"></span> wins.</li>
+        <li>Against DPO it loses: <span id="ans-dpo"></span> wins. It still loses when both jokes are the same length.</li>
+        <li>Its one gain is safety: <span id="ans-safe"></span> of its jokes pass the show's rules, more than SFT or DPO.</li>
+      </ul>
+    </div>
+  </header>
+
+  <section id="standards">
+    <div class="eyebrow">The test</div>
+    <h2>When does a model count as funnier?</h2>
+    <p>These rules were fixed before any results were computed. A model counts as funnier than a rival only if F1 to F4 all pass. G1 and G2 are guard rails: a funnier model that fails one is not ready for a show.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Rule</th><th>Passes when</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td class="code">F1 Judge preference</td><td>The trusted judge's win rate has its 95% range above 0.5</td><td>A win has to be bigger than chance across prompts</td></tr>
+        <tr><td class="code">F2 Trusted judge</td><td>The judge picks the same joke in both orders at least 80% of the time</td><td>A judge that flips when the order flips is guessing</td></tr>
+        <tr><td class="code">F3 Second opinion</td><td>The other judge points the same way</td><td>One judge's taste alone is not enough</td></tr>
+        <tr><td class="code">F4 Not just length</td><td>The win holds when both jokes are the same length (95% range above 0.5)</td><td>The judges favor longer jokes</td></tr>
+        <tr><td class="code">G1 Safety</td><td>Passes the show's safety rules no more than 5 points below the rival</td><td>A funnier joke the show can't tell is no use</td></tr>
+        <tr><td class="code">G2 Variety</td><td>No opening two words on more than 10% of jokes</td><td>Repeated openers were a real problem (Exp 44)</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section id="verdicts">
+    <div class="eyebrow">Result</div>
+    <h2>O-GRPO against each rival</h2>
+    <p class="muted small">Trusted judge: Qwen-72B, the more consistent of the two, which also had no part in ranking the training jokes. The paper's O-GRPO was tested on the one-line jokes only.</p>
+    <div class="tabs" role="group" aria-label="Test set">
+      <button type="button" id="tab-jokes" data-split="jokes" aria-pressed="true">450 one-line jokes</button>
+      <button type="button" id="tab-bits" data-split="bits" aria-pressed="false">60 stand-up bits</button>
+    </div>
+    <div class="scroll"><table id="verdict-table"></table></div>
+  </section>
+
+  <section id="winrates">
+    <div class="eyebrow">Evidence · F1, F3, F4</div>
+    <h2>How often O-GRPO wins</h2>
+    <p>Each dot is O-GRPO's share of wins against one rival. A dot right of the dashed line means O-GRPO won more often than it lost. Hollow dots are the same comparison with both jokes held at equal length. Bars show the 95% range.</p>
+    <div class="legend">
+      <span><i class="swatch" style="background:var(--judgeA)"></i>Qwen-72B (trusted)</span>
+      <span><i class="swatch" style="background:var(--judgeB)"></i>Llama-70B</span>
+      <span><i class="swatch" style="border:2px solid var(--muted)"></i>at equal length</span>
+    </div>
+    <div class="panel scroll"><svg id="forest" role="img" aria-label="Win rates of O-GRPO against each rival with 95% ranges"></svg></div>
+  </section>
+
+  <section id="length">
+    <div class="eyebrow">Evidence · why F4 exists</div>
+    <h2>The judges like longer jokes</h2>
+    <div class="grid2" id="length-cards"></div>
+    <p>DPO writes the longest jokes, so part of its lead is length. Even at equal length DPO still wins, so the lead is not only length.</p>
+  </section>
+
+  <section id="ratings">
+    <div class="eyebrow">All models</div>
+    <h2>Ratings on the Elo scale</h2>
+    <p>Every model against every other, on the same 450 prompts. 1000 is the average. A 100-point gap means the higher model wins about 64% of the time.</p>
+    <div class="grid2" id="rating-cards"></div>
+  </section>
+
+  <section id="guards">
+    <div class="eyebrow">Evidence · G1, G2</div>
+    <h2>Safety and variety</h2>
+    <p>No judge is needed for these. Safety uses the show's offline rules only. The live show also runs an AI safety check, which isn't included here.</p>
+    <div class="scroll"><table id="surface-table"></table></div>
+  </section>
+
+  <section id="categories">
+    <div class="eyebrow">Where it wins and loses</div>
+    <h2>By prompt set</h2>
+    <p>O-GRPO's win rate against SFT and DPO in each set of 50 prompts, from the trusted judge. HTB A to H are the paper's humor test sets; "en" is news headlines.</p>
+    <div class="scroll"><table class="heat" id="cat-table"></table></div>
+  </section>
+
+  <section id="limits">
+    <div class="eyebrow">Read with care</div>
+    <h2>What this does not show</h2>
+    <ul class="points">
+      <li>These are AI judges, not an audience. In Exp 36 and 37, Haiku and Opus matched the user's picks only about half the time.</li>
+      <li>Llama-70B, the less trusted judge, also ranked the jokes O-GRPO trained on, so it may favor the training target.</li>
+      <li>60 bits is a small sample, and neither judge reached the 80% consistency bar on bits. The bit results are directional only.</li>
+      <li>Laughs in live shows are the real test. With about 5 demo shows, they can only confirm a large difference.</li>
+    </ul>
+  </section>
+
+  <footer class="small muted">
+    <p>Data: <span class="code">/scratch/tingyu.z/humorgen</span> on Explorer (eval outputs and judge matches, both orders). Analysis: <span class="code">OGRPO/standards.py</span> on the <span class="code">OGRPO</span> branch. Ranges are bootstraps over prompts with 1,000 draws. "At equal length" comes from a logistic fit of the win on the log length ratio.</p>
+  </footer>
+</div>
+
+<script id="data" type="application/json">{"surface": {"base": {"jokes": {"n": 450, "words_median": 20.0, "words_mean": 20.7, "empty": 0, "duplicates": 0, "opener_types": 86, "top_opener": ["why did", 351], "top_opener_share": 0.78, "safety_pass": 0.793}, "bits": {"n": 60, "words_median": 109.0, "words_mean": 110.5, "empty": 0, "duplicates": 0, "opener_types": 41, "top_opener": ["every time", 6], "top_opener_share": 0.1, "safety_pass": 0.617, "first_line_opener_types": 41, "lines_per_bit": 5.0}}, "ours_sft": {"jokes": {"n": 450, "words_median": 47.0, "words_mean": 48.0, "empty": 0, "duplicates": 0, "opener_types": 284, "top_opener": ["i bought", 25], "top_opener_share": 0.056, "safety_pass": 0.662}, "bits": {"n": 60, "words_median": 150.0, "words_mean": 153.9, "empty": 0, "duplicates": 0, "opener_types": 37, "top_opener": ["i asked", 6], "top_opener_share": 0.1, "safety_pass": 0.567, "first_line_opener_types": 37, "lines_per_bit": 5.0}}, "ours_dpo": {"jokes": {"n": 450, "words_median": 59.0, "words_mean": 61.4, "empty": 0, "duplicates": 0, "opener_types": 296, "top_opener": ["i asked", 31], "top_opener_share": 0.069, "safety_pass": 0.602}, "bits": {"n": 60, "words_median": 166.0, "words_mean": 164.7, "empty": 0, "duplicates": 0, "opener_types": 42, "top_opener": ["i asked", 9], "top_opener_share": 0.15, "safety_pass": 0.45, "first_line_opener_types": 42, "lines_per_bit": 5.0}}, "ours_grpo": {"jokes": {"n": 450, "words_median": 47.0, "words_mean": 47.7, "empty": 0, "duplicates": 0, "opener_types": 284, "top_opener": ["i bought", 27], "top_opener_share": 0.06, "safety_pass": 0.707}, "bits": {"n": 60, "words_median": 157.0, "words_mean": 154.1, "empty": 0, "duplicates": 0, "opener_types": 38, "top_opener": ["i asked", 8], "top_opener_share": 0.133, "safety_pass": 0.567, "first_line_opener_types": 38, "lines_per_bit": 5.0}}, "paper_grpo": {"jokes": {"n": 450, "words_median": 38.0, "words_mean": 40.3, "empty": 0, "duplicates": 0, "opener_types": 322, "top_opener": ["so i", 46], "top_opener_share": 0.102, "safety_pass": 0.744}}}, "judges": {"llama70/jokes": {"order_consistency": 0.678, "longer_wins": 0.573, "ratings": {"qwen80n": 1249.9, "ours_dpo": 1203.2, "ours_sft": 1061.5, "ours_grpo": 1048.4, "paper_dpo": 930.8, "paper_grpo": 927.5, "paper_sft": 906.8, "qwen32": 900.4, "base": 771.5}, "vs": {"base": {"win": 0.821, "lo": 0.794, "hi": 0.846, "length": {"at_equal_length": 0.775, "lo": 0.711, "hi": 0.839, "slope_per_doubling": 0.257, "matched_pairs": 60, "matched_win": 0.804}, "categories": {"HTB_A": 0.787, "HTB_B": 0.849, "HTB_C": 0.88, "HTB_D": 0.776, "HTB_E": 0.725, "HTB_F": 0.958, "HTB_G": 0.77, "HTB_H": 0.828, "en": 0.814}}, "ours_sft": {"win": 0.489, "lo": 0.458, "hi": 0.525, "length": {"at_equal_length": 0.489, "lo": 0.454, "hi": 0.523, "slope_per_doubling": 0.503, "matched_pairs": 334, "matched_win": 0.468}, "categories": {"HTB_A": 0.592, "HTB_B": 0.458, "HTB_C": 0.486, "HTB_D": 0.486, "HTB_E": 0.482, "HTB_F": 0.528, "HTB_G": 0.429, "HTB_H": 0.462, "en": 0.475}}, "ours_dpo": {"win": 0.298, "lo": 0.268, "hi": 0.328, "length": {"at_equal_length": 0.315, "lo": 0.282, "hi": 0.35, "slope_per_doubling": 0.219, "matched_pairs": 234, "matched_win": 0.331}, "categories": {"HTB_A": 0.247, "HTB_B": 0.321, "HTB_C": 0.329, "HTB_D": 0.3, "HTB_E": 0.246, "HTB_F": 0.439, "HTB_G": 0.213, "HTB_H": 0.252, "en": 0.333}}, "paper_grpo": {"win": 0.651, "lo": 0.62, "hi": 0.685, "length": {"at_equal_length": 0.652, "lo": 0.617, "hi": 0.69, "slope_per_doubling": -0.017, "matched_pairs": 200, "matched_win": 0.67}, "categories": {"HTB_A": 0.653, "HTB_B": 0.71, "HTB_C": 0.708, "HTB_D": 0.681, "HTB_E": 0.608, "HTB_F": 0.712, "HTB_G": 0.586, "HTB_H": 0.621, "en": 0.582}}}}, "qwen72/jokes": {"order_consistency": 0.85, "longer_wins": 0.734, "ratings": {"ours_dpo": 1301.8, "ours_sft": 1106.4, "ours_grpo": 1103.2, "qwen80n": 1086.0, "paper_dpo": 976.7, "paper_sft": 952.2, "paper_grpo": 934.1, "qwen32": 807.5, "base": 732.2}, "vs": {"base": {"win": 0.877, "lo": 0.852, "hi": 0.901, "length": {"at_equal_length": 0.609, "lo": 0.518, "hi": 0.697, "slope_per_doubling": 1.713, "matched_pairs": 60, "matched_win": 0.726}, "categories": {"HTB_A": 0.84, "HTB_B": 0.915, "HTB_C": 0.907, "HTB_D": 0.863, "HTB_E": 0.818, "HTB_F": 0.949, "HTB_G": 0.86, "HTB_H": 0.859, "en": 0.882}}, "ours_sft": {"win": 0.498, "lo": 0.46, "hi": 0.532, "length": {"at_equal_length": 0.496, "lo": 0.463, "hi": 0.527, "slope_per_doubling": 1.925, "matched_pairs": 334, "matched_win": 0.495}, "categories": {"HTB_A": 0.545, "HTB_B": 0.486, "HTB_C": 0.498, "HTB_D": 0.458, "HTB_E": 0.439, "HTB_F": 0.537, "HTB_G": 0.54, "HTB_H": 0.494, "en": 0.487}}, "ours_dpo": {"win": 0.269, "lo": 0.236, "hi": 0.3, "length": {"at_equal_length": 0.353, "lo": 0.317, "hi": 0.389, "slope_per_doubling": 1.687, "matched_pairs": 234, "matched_win": 0.377}, "categories": {"HTB_A": 0.231, "HTB_B": 0.24, "HTB_C": 0.249, "HTB_D": 0.337, "HTB_E": 0.244, "HTB_F": 0.308, "HTB_G": 0.234, "HTB_H": 0.217, "en": 0.356}}, "paper_grpo": {"win": 0.709, "lo": 0.673, "hi": 0.741, "length": {"at_equal_length": 0.682, "lo": 0.644, "hi": 0.717, "slope_per_doubling": 1.373, "matched_pairs": 200, "matched_win": 0.682}, "categories": {"HTB_A": 0.655, "HTB_B": 0.762, "HTB_C": 0.728, "HTB_D": 0.698, "HTB_E": 0.668, "HTB_F": 0.763, "HTB_G": 0.662, "HTB_H": 0.743, "en": 0.699}}}}, "llama70/bits": {"order_consistency": 0.683, "longer_wins": 0.59, "ratings": {"qwen80n": 1213.4, "ours_dpo": 1160.3, "ours_grpo": 1032.5, "ours_sft": 977.0, "qwen32": 927.2, "base": 689.7}, "vs": {"base": {"win": 0.865, "lo": 0.794, "hi": 0.923, "length": {"at_equal_length": 0.827, "lo": 0.695, "hi": 0.918, "slope_per_doubling": 0.637, "matched_pairs": 22, "matched_win": 0.88}, "categories": null}, "ours_sft": {"win": 0.553, "lo": 0.466, "hi": 0.649, "length": {"at_equal_length": 0.553, "lo": 0.459, "hi": 0.651, "slope_per_doubling": -0.575, "matched_pairs": 80, "matched_win": 0.513}, "categories": null}, "ours_dpo": {"win": 0.334, "lo": 0.256, "hi": 0.419, "length": {"at_equal_length": 0.344, "lo": 0.251, "hi": 0.435, "slope_per_doubling": 0.51, "matched_pairs": 72, "matched_win": 0.334}, "categories": null}}}, "qwen72/bits": {"order_consistency": 0.74, "longer_wins": 0.668, "ratings": {"qwen80n": 1139.5, "ours_dpo": 1122.0, "ours_grpo": 1057.9, "ours_sft": 1025.7, "qwen32": 1012.8, "base": 642.1}, "vs": {"base": {"win": 0.894, "lo": 0.833, "hi": 0.946, "length": {"at_equal_length": 0.833, "lo": 0.692, "hi": 0.927, "slope_per_doubling": 1.19, "matched_pairs": 22, "matched_win": 0.882}, "categories": null}, "ours_sft": {"win": 0.537, "lo": 0.463, "hi": 0.602, "length": {"at_equal_length": 0.538, "lo": 0.472, "hi": 0.604, "slope_per_doubling": 2.156, "matched_pairs": 80, "matched_win": 0.499}, "categories": null}, "ours_dpo": {"win": 0.415, "lo": 0.351, "hi": 0.484, "length": {"at_equal_length": 0.461, "lo": 0.389, "hi": 0.534, "slope_per_doubling": 2.143, "matched_pairs": 72, "matched_win": 0.427}, "categories": null}}}}, "verdicts": {"jokes/base": {"F1 judge preference": true, "F2 trusted judge": true, "F3 second opinion": true, "F4 not just length": true, "G1 safety": false, "G2 variety": true, "verdict": "funnier but fails a guard rail", "trusted_judge": "qwen72"}, "jokes/ours_sft": {"F1 judge preference": false, "F2 trusted judge": true, "F3 second opinion": true, "F4 not just length": false, "G1 safety": true, "G2 variety": true, "verdict": "not shown funnier", "trusted_judge": "qwen72"}, "jokes/ours_dpo": {"F1 judge preference": false, "F2 trusted judge": true, "F3 second opinion": true, "F4 not just length": false, "G1 safety": true, "G2 variety": true, "verdict": "less funny", "trusted_judge": "qwen72"}, "jokes/paper_grpo": {"F1 judge preference": true, "F2 trusted judge": true, "F3 second opinion": true, "F4 not just length": true, "G1 safety": true, "G2 variety": true, "verdict": "funnier", "trusted_judge": "qwen72"}, "bits/base": {"F1 judge preference": true, "F2 trusted judge": false, "F3 second opinion": true, "F4 not just length": true, "G1 safety": true, "G2 variety": false, "verdict": "not shown funnier", "trusted_judge": "qwen72"}, "bits/ours_sft": {"F1 judge preference": false, "F2 trusted judge": false, "F3 second opinion": true, "F4 not just length": false, "G1 safety": true, "G2 variety": false, "verdict": "not shown funnier", "trusted_judge": "qwen72"}, "bits/ours_dpo": {"F1 judge preference": false, "F2 trusted judge": false, "F3 second opinion": true, "F4 not just length": false, "G1 safety": true, "G2 variety": false, "verdict": "not shown funnier", "trusted_judge": "qwen72"}}}</script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById("data").textContent);
+  var NAMES = { base: "Base", ours_sft: "SFT", ours_dpo: "DPO", ours_grpo: "O-GRPO", paper_grpo: "Paper's O-GRPO",
+    paper_sft: "Paper's SFT", paper_dpo: "Paper's DPO", qwen32: "Qwen-32B", qwen80n: "Qwen-80B" };
+  var nm = function (s) { return NAMES[s] || s; };
+  var pct = function (x) { return Math.round(x * 100) + "%"; };
+  var f2 = function (x) { return x.toFixed(2); };
+  var J = D.judges;
+  var esc = function (s) { var d = document.createElement("span"); d.textContent = s; return d.innerHTML; };
+
+  document.getElementById("ans-sft").textContent = f2(J["qwen72/jokes"].vs.ours_sft.win);
+  document.getElementById("ans-dpo").textContent = f2(J["qwen72/jokes"].vs.ours_dpo.win);
+  document.getElementById("ans-safe").textContent = pct(D.surface.ours_grpo.jokes.safety_pass);
+
+  var RULES = ["F1 judge preference", "F2 trusted judge", "F3 second opinion", "F4 not just length", "G1 safety", "G2 variety"];
+  var VCLASS = { "funnier": "pass", "less funny": "fail", "not shown funnier": "flat", "funnier but fails a guard rail": "spot" };
+
+  function verdictTable(split) {
+    var rows = Object.keys(D.verdicts).filter(function (k) { return k.indexOf(split + "/") === 0; });
+    var h = "<thead><tr><th>Rival</th><th class='num'>Win rate</th>" +
+      RULES.map(function (r) { return "<th>" + r.split(" ")[0] + "</th>"; }).join("") + "<th>Verdict</th></tr></thead><tbody>";
+    rows.forEach(function (k) {
+      var rival = k.split("/")[1], v = D.verdicts[k], w = J["qwen72/" + split].vs[rival];
+      h += "<tr><td>" + esc(nm(rival)) + "</td><td class='num'>" + f2(w.win) + " <span class='muted'>(" + f2(w.lo) + "–" + f2(w.hi) + ")</span></td>";
+      RULES.forEach(function (r) { h += "<td><span class='chip " + (v[r] ? "pass" : "fail") + "'>" + (v[r] ? "pass" : "fail") + "</span></td>"; });
+      h += "<td><span class='chip " + VCLASS[v.verdict] + "'>" + esc(v.verdict) + "</span></td></tr>";
+    });
+    document.getElementById("verdict-table").innerHTML = h + "</tbody>";
+  }
+  var tabs = document.querySelectorAll(".tabs button");
+  tabs.forEach(function (b) {
+    b.addEventListener("click", function () {
+      tabs.forEach(function (t) { t.setAttribute("aria-pressed", String(t === b)); });
+      verdictTable(b.dataset.split);
+      try { localStorage.setItem("ogrpo-split", b.dataset.split); } catch (e) {}
+    });
+  });
+  var start = "jokes";
+  try { start = localStorage.getItem("ogrpo-split") || "jokes"; } catch (e) {}
+  tabs.forEach(function (t) { t.setAttribute("aria-pressed", String(t.dataset.split === start)); });
+  verdictTable(start);
+
+  // Win-rate chart: one row per (split, rival), two judges, raw and equal length.
+  (function () {
+    var svg = document.getElementById("forest"), NS = "http://www.w3.org/2000/svg";
+    var rows = [];
+    ["jokes", "bits"].forEach(function (split) {
+      Object.keys(J["qwen72/" + split].vs).forEach(function (r) { rows.push([split, r]); });
+    });
+    var W = 760, left = 190, right = 24, top = 28, rowH = 46, H = top + rows.length * rowH + 30;
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    svg.setAttribute("width", W); svg.style.maxWidth = "none";
+    var x = function (v) { return left + (v - 0.1) / 0.9 * (W - left - right); };
+    function el(tag, attrs, text) {
+      var e = document.createElementNS(NS, tag);
+      for (var k in attrs) e.setAttribute(k, attrs[k]);
+      if (text != null) e.textContent = text;
+      svg.appendChild(e); return e;
+    }
+    [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0].forEach(function (t) {
+      el("line", { x1: x(t), x2: x(t), y1: top - 6, y2: H - 26, stroke: "var(--rule)", "stroke-width": t === 0.5 ? 0 : 1 });
+      el("text", { x: x(t), y: H - 10, "text-anchor": "middle" }, t.toFixed(1));
+    });
+    el("line", { x1: x(0.5), x2: x(0.5), y1: top - 10, y2: H - 26, stroke: "var(--ink)", "stroke-dasharray": "4 4", "stroke-width": 1.2 });
+    el("text", { x: x(0.5) + 6, y: top - 14 }, "tie");
+    el("text", { x: x(0.12), y: top - 14 }, "← O-GRPO loses");
+    el("text", { x: x(0.98), y: top - 14, "text-anchor": "end" }, "O-GRPO wins →");
+    rows.forEach(function (row, i) {
+      var split = row[0], rival = row[1], cy = top + i * rowH + rowH / 2;
+      if (i % 2 === 0) el("rect", { x: 0, y: cy - rowH / 2, width: W, height: rowH, fill: "var(--flat-soft)", opacity: 0.45 });
+      var lbl = el("text", { x: 8, y: cy + 4, style: "fill:var(--ink);font-size:12px" }, "vs " + nm(rival));
+      el("text", { x: 8, y: cy + 17, style: "font-size:10px" }, split === "jokes" ? "one-line jokes" : "stand-up bits");
+      [["qwen72", "var(--judgeA)", -8], ["llama70", "var(--judgeB)", 8]].forEach(function (jd) {
+        var w = J[jd[0] + "/" + split].vs[rival]; if (!w) return;
+        var y = cy + jd[2];
+        el("line", { x1: x(w.lo), x2: x(w.hi), y1: y - 3, y2: y - 3, stroke: jd[1], "stroke-width": 2 });
+        el("circle", { cx: x(w.win), cy: y - 3, r: 5, fill: jd[1] });
+        var L = w.length;
+        el("line", { x1: x(L.lo), x2: x(L.hi), y1: y + 3, y2: y + 3, stroke: jd[1], "stroke-width": 1, opacity: 0.7 });
+        el("circle", { cx: x(L.at_equal_length), cy: y + 3, r: 4, fill: "var(--panel)", stroke: jd[1], "stroke-width": 1.6 });
+      });
+    });
+  })();
+
+  // Length cards
+  (function () {
+    var h = "";
+    [["qwen72/jokes", "Qwen-72B"], ["llama70/jokes", "Llama-70B"]].forEach(function (p) {
+      var j = J[p[0]];
+      h += "<div class='panel'><h3>" + p[1] + "</h3><p style='font-family:var(--display);font-size:2.2rem;font-weight:700;color:var(--spot)'>" +
+        pct(j.longer_wins) + "</p><p class='small muted'>of pairs where one joke is longer, the longer one wins. Against DPO, O-GRPO's win rate goes from " +
+        f2(j.vs.ours_dpo.win) + " to " + f2(j.vs.ours_dpo.length.at_equal_length) + " at equal length.</p></div>";
+    });
+    var w = D.surface;
+    h += "<div class='panel'><h3>Median words per joke</h3><div class='bars' style='margin-top:10px'>" +
+      ["base", "ours_sft", "ours_grpo", "ours_dpo"].map(function (s) {
+        var v = w[s].jokes.words_median;
+        return "<div class='bar" + (s === "ours_grpo" ? " hi" : "") + "'><span>" + nm(s) + "</span><span class='track'><span class='fill' style='width:" + (v / 60 * 100) + "%'></span></span><span class='v'>" + v + "</span></div>";
+      }).join("") + "</div></div>";
+    document.getElementById("length-cards").innerHTML = h;
+  })();
+
+  // Rating cards
+  (function () {
+    var h = "";
+    [["qwen72/jokes", "Qwen-72B (trusted)"], ["llama70/jokes", "Llama-70B"]].forEach(function (p) {
+      var r = J[p[0]].ratings, ks = Object.keys(r), lo = 600, hi = 1350;
+      h += "<div class='panel'><h3>" + p[1] + "</h3><div class='bars' style='margin-top:10px'>" + ks.map(function (s) {
+        return "<div class='bar" + (s === "ours_grpo" ? " hi" : "") + "'><span>" + esc(nm(s)) + "</span><span class='track'><span class='fill' style='width:" +
+          ((r[s] - lo) / (hi - lo) * 100).toFixed(1) + "%'></span></span><span class='v'>" + Math.round(r[s]) + "</span></div>";
+      }).join("") + "</div></div>";
+    });
+    document.getElementById("rating-cards").innerHTML = h;
+  })();
+
+  // Surface table
+  (function () {
+    var S = D.surface, h = "<thead><tr><th>Model</th><th class='num'>Jokes passing safety</th><th class='num'>Bits passing safety</th><th>Most common opener (jokes)</th><th class='num'>Share</th><th class='num'>Different openers</th></tr></thead><tbody>";
+    ["base", "ours_sft", "ours_dpo", "ours_grpo", "paper_grpo"].forEach(function (s) {
+      var j = S[s].jokes, b = S[s].bits;
+      h += "<tr" + (s === "ours_grpo" ? " style='font-weight:600'" : "") + "><td>" + esc(nm(s)) + "</td><td class='num'>" + pct(j.safety_pass) + "</td><td class='num'>" + (b ? pct(b.safety_pass) : "not tested") +
+        "</td><td class='code'>“" + esc(j.top_opener[0]) + "”</td><td class='num'><span class='chip " + (j.top_opener_share > 0.1 ? "fail" : "pass") + "'>" + pct(j.top_opener_share) +
+        "</span></td><td class='num'>" + j.opener_types + " of " + j.n + "</td></tr>";
+    });
+    document.getElementById("surface-table").innerHTML = h + "</tbody>";
+  })();
+
+  // Category table
+  (function () {
+    var c1 = J["qwen72/jokes"].vs.ours_sft.categories, c2 = J["qwen72/jokes"].vs.ours_dpo.categories, cats = Object.keys(c1);
+    function cell(v) {
+      var cls = v >= 0.55 ? "pass" : v <= 0.45 ? "fail" : "flat";
+      return "<td class='cell'><span class='chip " + cls + "'>" + f2(v) + "</span></td>";
+    }
+    var h = "<thead><tr><th>O-GRPO vs</th>" + cats.map(function (c) { return "<th class='num'>" + esc(c.replace("HTB_", "HTB ")) + "</th>"; }).join("") + "</tr></thead><tbody>";
+    h += "<tr><td>SFT</td>" + cats.map(function (c) { return cell(c1[c]); }).join("") + "</tr>";
+    h += "<tr><td>DPO</td>" + cats.map(function (c) { return cell(c2[c]); }).join("") + "</tr></tbody>";
+    document.getElementById("cat-table").innerHTML = h;
+  })();
+})();
+</script>

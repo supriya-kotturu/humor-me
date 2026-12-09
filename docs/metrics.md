@@ -1328,7 +1328,7 @@ The fetch is pinned by step 1; later steps reuse the date in the record and refu
 
 Decision: [D-139](agent/decisions-detail.md#d-139). Raw: `reports/metrics/writer_tourney.json`, `reports/metrics/s2_eval_metrics.json`. Code: `sim/writer_tourney.py`, `sim/s2_eval.py metrics`. Setup: S2's 60 held-out prompts, each writer's first clean thread, Exp 37's Opus judge asked in both orders; a pair counts only when both orders agree. No `audience.yaml` value is involved.
 
-**Answer: Opus prefers B, S2e1D and S2e1D2 to S2e1, also at equal length; S2e1 ties the rest.** Reported only; it gates nothing.
+**Answer: Opus prefers B, S2e1D and S2-with-one-epoch-then-DPO to S2e1, also at equal length; S2e1 ties the rest.** Reported only; it gates nothing.
 
 | Opponent | S2e1 wins (95% range) | At equal length (95% range) | Near-equal length: S2e1 wins | Words per thread, opponent (S2e1 83) |
 |---|---|---|---|---|
@@ -1339,7 +1339,7 @@ Decision: [D-139](agent/decisions-detail.md#d-139). Raw: `reports/metrics/writer
 | S2 | 19 of 42, 45% (31% to 60%) | 45% (30% to 59%) | 11 of 26 | 83 |
 | S2e4 | 23 of 53, 43% (31% to 57%) | 43% (30% to 57%) | 13 of 29 | 82 |
 | S2e1D | 3 of 46, 7% (2% to 18%) | 10% (0% to 24%) | 1 of 9 | 120 |
-| S2e1D2 | 4 of 50, 8% (3% to 19%) | 12% (3% to 25%) | 1 of 15 | 114 |
+| S2-with-one-epoch-then-DPO | 4 of 50, 8% (3% to 19%) | 12% (3% to 25%) | 1 of 15 | 114 |
 
 **Length.** Opus favours the longer thread: each doubling of S2e1's words multiplies its odds of winning by about 3 (interval 1.5 to 6.5). "At equal length" fits one shared length effect across opponents and reads off each opponent's win rate with equal lengths. "Near-equal" counts only pairs within 1.2x of each other's length, with no model. Both agree: length does not explain B's or the DPO writers' wins. S2e1 was the longer thread in only 2 and 3 of the DPO pairs, so their equal-length numbers lean on the shared slope.
 
@@ -1352,7 +1352,7 @@ Decision: [D-139](agent/decisions-detail.md#d-139). Raw: `reports/metrics/writer
 | B | 76% | 45% | 22.0 |
 | C | 85% | 8% | 16.9 |
 | S2e1D | 73% | 67% | 23.9 |
-| S2e1D2 | 81% | 40% | 22.7 |
+| S2-with-one-epoch-then-DPO | 81% | 40% | 22.7 |
 
 S2e1 does not repeat openers less than A (+8 points, interval -10 to +26), so D-132's repeats bar is not met. DPO costs safety.
 

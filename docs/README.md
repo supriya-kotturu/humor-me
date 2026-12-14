@@ -4,6 +4,7 @@ Design documents. Read in this order:
 
 | Doc | What it answers |
 |---|---|
+| [report.md](report.md) | The final report: problem, methods, results, limitations, and every decision in Appendix A. Start here. |
 | [design.md](design.md) | What are we building? Architecture, reward design, persona model, research hypotheses |
 | [roadmap.md](roadmap.md) | When? M1 (target Dec 8, presentation and report Dec 14) week-by-week plan, cuts, fallbacks; long-term stages |
 | [data-sources.md](data-sources.md) | Which data, for what role, and what's off-limits |

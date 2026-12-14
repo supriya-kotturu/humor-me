@@ -1,0 +1,23 @@
+%%{init: {"theme": "default"}}%%
+sequenceDiagram
+    autonumber
+    participant Op as Operator
+    participant Show as Show
+    participant Dir as Director (LinUCB)
+    participant W as Writer
+    participant S as Safety filter
+    participant V as Voice (Kokoro)
+    Show->>Dir: the room and the last bit
+    Dir-->>Show: a persona (1 bit in 5 at random)
+    Show->>W: write a bit in this persona, on a topic
+    W-->>S: 3 versions, 5 lines each
+    S-->>Show: the safe versions (none safe: a hand-checked bit)
+    Note over Show: pick one whose opening was not already played
+    loop each of the 5 lines
+        Show->>V: the line
+        V-->>Op: spoken aloud
+        Op-->>Show: a reaction key (logged only)
+    end
+    Note over Show,W: after line 3, guess the next persona and write that bit early
+    Op-->>Show: one rating of the whole bit, 0 to 3
+    Show->>Dir: reward = rating / 3

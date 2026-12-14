@@ -1,0 +1,19 @@
+%%{init:{"theme":"default","flowchart":{"nodeSpacing":28,"rankSpacing":36,"wrappingWidth":360}}}%%
+flowchart TB
+subgraph choose["Before the bit: the director chooses"]
+direction LR
+X["<b>Context x</b><br/>venue, energy, age<br/>+ last bit's persona and reward"]:::ctx --> L["<b>LinUCB</b><br/>for each persona:<br/>estimate + uncertainty bonus"]:::learn --> A["<b>Action a</b><br/>one of six personas"]:::act
+end
+subgraph learn["After the bit: the director learns"]
+direction LR
+W["<b>Writer</b><br/>writes the bit<br/>(3 versions, safety check)"]:::gen --> R["<b>Reward r</b><br/>operator rates the whole bit 0-3<br/>r = rating / 3, in 0 to 1"]:::rew --> U["<b>Update</b><br/>persona a's model<br/>learns from (x, r)"]:::learn
+end
+choose -->|"the writer performs persona a"| learn
+choose <-.-|"back to the top: next bit, next show"| learn
+classDef ctx fill:#dbe9fb,stroke:#1565c0,color:#000
+classDef learn fill:#d4f4dd,stroke:#2e7d32,color:#000
+classDef act fill:#fde3cf,stroke:#d84315,color:#000
+classDef gen fill:#ede0f7,stroke:#6a1b9a,color:#000
+classDef rew fill:#fbdce8,stroke:#ad1457,color:#000
+style choose fill:#fafafa,stroke:#bdbdbd
+style learn fill:#fafafa,stroke:#bdbdbd

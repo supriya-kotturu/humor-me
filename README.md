@@ -7,8 +7,11 @@ A safety filter checks it, a local voice speaks it, and the operator presses a k
 landed. That key press is the reward, and the director carries what it learns from show to show.
 RL course final project (demo Dec 8, 2026; presentation and report Dec 14).
 
+**Final report:** [Reading the Room: A Robot Comedian That Learns Its Audience, and the Limits of AI-Judged Humor](docs/report.md)
+
 | | |
 |---|---|
+| **Report** | [docs/report.md](docs/report.md): the problem, methods, results, limitations and every design decision (Appendix A) |
 | **Director (simulation)** | LinUCB gets 97% of the laughs of a director that knows the room's taste, and 18% more than always performing as Neurotic, the mode an AI judge rates funniest (Exp 4); it holds under a human-derived taste too (Exp 13) |
 | **Trained writer** | Writer B (SFT, then DPO) beat the untrained base on 11 of 15 blind votes (Exp 38) |
 | **Safety** | Word rules, then a Claude Haiku check on every bit; caught 29 of 30 fresh offensive lines (Exp 19) |
